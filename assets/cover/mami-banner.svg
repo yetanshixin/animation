@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1c0b30"/>
+      <stop offset="50%" stop-color="#4a1f78"/>
+      <stop offset="100%" stop-color="#c23a86"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="72%" cy="40%" r="40%">
+      <stop offset="0%" stop-color="#ffd6f2" stop-opacity=".8"/>
+      <stop offset="60%" stop-color="#ff9fd6" stop-opacity=".18"/>
+      <stop offset="100%" stop-color="#ff9fd6" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="hair" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#c23a2b"/><stop offset="100%" stop-color="#e2653a"/>
+    </linearGradient>
+    <linearGradient id="uni" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#3f8fd6"/><stop offset="100%" stop-color="#2b6aa8"/>
+    </linearGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="22"/></filter>
+  </defs>
+  <rect width="1600" height="900" fill="url(#bg)"/>
+  <ellipse cx="1120" cy="380" rx="520" ry="420" fill="url(#glow)"/>
+  <ellipse cx="1120" cy="440" rx="190" ry="190" fill="#ff9fd6" opacity=".25" filter="url(#soft)"/>
+
+  <!-- 星点 -->
+  <g fill="#fff" opacity=".6">
+    <circle cx="120" cy="140" r="3"/><circle cx="360" cy="90" r="2"/>
+    <circle cx="520" cy="220" r="2.5"/><circle cx="1480" cy="160" r="2.5"/>
+    <circle cx="1360" cy="620" r="2"/><circle cx="200" cy="640" r="2.2"/>
+  </g>
+  <g stroke="#ffe9fb" stroke-opacity=".4" stroke-width="2">
+    <path d="M1180 120 v60 M1150 150 h60"/>
+  </g>
+
+  <!-- 人物：靠右 -->
+  <g transform="translate(820,60) scale(1.05)">
+    <path d="M300 175 c-78 0 -120 55 -128 128 c-6 58 4 120 -14 175
+             c38 -14 70 -30 92 -20 l10 40 h80 l10 -40 c22 -10 54 6 92 20
+             c-18 -55 -8 -117 -14 -175 c-8 -73 -50 -128 -128 -128 z" fill="url(#hair)"/>
+    <rect x="276" y="392" width="48" height="60" rx="20" fill="#f2c3a0"/>
+    <path d="M300 210 c-52 0 -82 34 -82 92 c0 66 36 120 82 120
+             c46 0 82 -54 82 -120 c0 -58 -30 -92 -82 -92 z" fill="#f8d5b8"/>
+    <path d="M300 200 c-64 0 -96 44 -96 96 c0 -18 8 -46 22 -58
+             c10 26 30 40 74 40 c44 0 64 -14 74 -40 c14 12 22 40 22 58
+             c0 -52 -32 -96 -96 -96 z" fill="url(#hair)"/>
+    <ellipse cx="270" cy="330" rx="15" ry="19" fill="#fff"/>
+    <ellipse cx="330" cy="330" rx="15" ry="19" fill="#fff"/>
+    <circle cx="272" cy="333" r="9" fill="#4a2c6e"/>
+    <circle cx="332" cy="333" r="9" fill="#4a2c6e"/>
+    <circle cx="274" cy="329" r="3" fill="#fff"/>
+    <circle cx="334" cy="329" r="3" fill="#fff"/>
+    <ellipse cx="252" cy="368" rx="14" ry="8" fill="#ff9fb8" opacity=".55"/>
+    <ellipse cx="348" cy="368" rx="14" ry="8" fill="#ff9fb8" opacity=".55"/>
+    <path d="M288 382 q12 12 24 0" stroke="#c26a72" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <path d="M214 470 c14 -22 40 -34 86 -34 c46 0 72 12 86 34
+             l14 130 h-200 z" fill="url(#uni)"/>
+    <path d="M300 452 l-20 30 l20 26 l20 -26 z" fill="#fff" opacity=".92"/>
+    <path d="M300 486 l-9 34 l9 14 l9 -14 z" fill="#e23a5b"/>
+  </g>
+
+  <!-- 左侧留白（页面会在此叠加标题） -->
+</svg>

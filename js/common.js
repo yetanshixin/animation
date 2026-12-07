@@ -1,0 +1,175 @@
+/* ============================================================================
+ * 通用层：片库标准化 + 小工具
+ * 首页与播放页共用。
+ * ==========================================================================*/
+
+const AH = (() => {
+  /* ── 工具 ─────────────────────────────────────────────────────────── */
+  const $  = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  }[c]));
+
+  const pad = (n, w) => String(n).padStart(w, "0");
+
+  /**
+   * 由 release 模板生成一集直链。
+   * {ep}  原始集号   {ep2} 补零2位   {ep3} 补零3位
+   */
+  function buildUrl(release, ep) {
+    if (!release || !release.base || !release.file) return "";
+    const base = release.base.endsWith("/") ? release.base : release.base + "/";
+    const file = release.file
+      .replace(/\{ep3\}/g, pad(ep, 3))
+      .replace(/\{ep2\}/g, pad(ep, 2))
+      .replace(/\{ep\}/g, String(ep));
+    return base + file;
+  }
+
+  /**
+   * 把 library.js 里一条 anime 标准化成页面可用的结构：
+   * { ...原字段, episodes: [{ep,title,url}], total, watched() }
+   */
+  function normalize(anime) {
+    let episodes = [];
+
+    if (Array.isArray(anime.episodes) && anime.episodes.length) {
+      // 显式列表
+      episodes = anime.episodes.map((e, i) => ({
+        ep: e.ep ?? i + 1,
+        title: e.title || `第 ${e.ep ?? i + 1} 集`,
+        url: e.url || buildUrl(anime.release, e.ep ?? i + 1),
+      }));
+    } else {
+      // 由 episodeCount 生成
+      const n = Math.max(1, Number(anime.episodeCount) || 0);
+      const titles = anime.episodeTitles || {};
+      episodes = Array.from({ length: n }, (_, i) => {
+        const ep = i + 1;
+        return {
+          ep,
+          title: titles[ep] || titles[String(ep)] || `第 ${ep} 集`,
+          url: buildUrl(anime.release, ep),
+        };
+      });
+    }
+
+    return {
+      ...anime,
+      genres: anime.genres || [],
+      episodes,
+      total: episodes.length,
+      cover: anime.cover || "assets/cover/placeholder.svg",
+      banner: anime.banner || anime.cover || "assets/cover/placeholder.svg",
+    };
+  }
+
+  function allAnimes() {
+    return (window.LIBRARY?.animes || []).map(normalize);
+  }
+
+  function findAnime(id) {
+    const raw = (window.LIBRARY?.animes || []).find((a) => a.id === id);
+    return raw ? normalize(raw) : null;
+  }
+
+  /* ── 本地进度存储 ─────────────────────────────────────────────────── */
+  const Store = {
+    key: "animehub:watched:v1",
+    _read() {
+      try { return JSON.parse(localStorage.getItem(this.key)) || {}; }
+      catch { return {}; }
+    },
+    _write(obj) {
+      try { localStorage.setItem(this.key, JSON.stringify(obj)); } catch {}
+    },
+    /** 记录某集看到的位置（秒） */
+    setPos(animeId, ep, seconds, duration) {
+      const all = this._read();
+      all[animeId] ||= {};
+      all[animeId][ep] = { t: Math.floor(seconds), d: Math.floor(duration || 0), at: Date.now() };
+      this._write(all);
+    },
+    getPos(animeId, ep) {
+      return this._read()[animeId]?.[ep] || null;
+    },
+    /** 标记已看完 */
+    markDone(animeId, ep) {
+      const all = this._read();
+      all[animeId] ||= {};
+      const cur = all[animeId][ep] || {};
+      all[animeId][ep] = { ...cur, done: true, at: Date.now() };
+      this._write(all);
+    },
+    isDone(animeId, ep) {
+      return !!this._read()[animeId]?.[ep]?.done;
+    },
+    /** 看过比例 0..1 */
+    ratio(animeId, total) {
+      const all = this._read()[animeId] || {};
+      let seen = 0;
+      for (let i = 1; i <= total; i++) if (all[i]?.done) seen++;
+      return total ? seen / total : 0;
+    },
+    lastEp(animeId) {
+      const all = this._read()[animeId];
+      if (!all) return null;
+      const nums = Object.keys(all).map(Number).filter((n) => all[n]);
+      if (!nums.length) return null;
+      // 优先返回"未看完且最靠后"的一集
+      const unfinished = nums.filter((n) => !all[n].done).sort((a, b) => b - a);
+      return unfinished[0] ?? Math.max(...nums);
+    },
+    clear() { this._write({}); },
+  };
+
+  /* ── DOM 小工具 ───────────────────────────────────────────────────── */
+  const el = (tag, cls, html) => {
+    const d = document.createElement(tag);
+    if (cls) d.className = cls;
+    if (html != null) d.innerHTML = html;
+    return d;
+  };
+
+  const fmtTime = (s) => {
+    if (!isFinite(s) || s < 0) s = 0;
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const sec = Math.floor(s % 60);
+    return h
+      ? `${h}:${pad(m, 2)}:${pad(sec, 2)}`
+      : `${m}:${pad(sec, 2)}`;
+  };
+
+  const debounce = (fn, ms = 220) => {
+    let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); };
+  };
+
+  /* ── 图标（内联 SVG，无依赖）─────────────────────────────────────── */
+  const ICON = {
+    play:  '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v13.72a1 1 0 0 0 1.54.84l10.3-6.86a1 1 0 0 0 0-1.68L9.54 4.3A1 1 0 0 0 8 5.14z"/></svg>',
+    search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+    close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+    arrowL:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
+    prev:  '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 6a1 1 0 0 1 1 1v10a1 1 0 0 1-2 0V7a1 1 0 0 1 1-1zm3 .86v10.28a1 1 0 0 0 1.54.84l8.3-5.14a1 1 0 0 0 0-1.68L11.54 5.3A1 1 0 0 0 10 6.14z"/></svg>',
+    next:  '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M17 6a1 1 0 0 0-1 1v10a1 1 0 0 0 2 0V7a1 1 0 0 0-1-1zm-3 .14v10.28a1 1 0 0 1-1.54.84l-8.3-5.14a1 1 0 0 1 0-1.68L13.46 6.3A1 1 0 0 1 14 6.14z"/></svg>',
+    back10:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4a8 8 0 1 1-7.4 5"/><path d="M3 4v4h4"/><text x="12" y="16" font-size="8" fill="currentColor" stroke="none" text-anchor="middle">10</text></svg>',
+    fwd10: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 4a8 8 0 1 0 7.4 5"/><path d="M21 4v4h-4"/><text x="12" y="16" font-size="8" fill="currentColor" stroke="none" text-anchor="middle">10</text></svg>',
+    vol:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>',
+    mute:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M17 9l4 6M21 9l-4 6"/></svg>',
+    full:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+    exitFull:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>',
+    speed: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 20a8 8 0 1 0-8-8"/><path d="m12 12 4-3"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/></svg>',
+    rewind:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v4h4"/></svg>',
+    ext:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4 10 14"/><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></svg>',
+    warn:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17.5v.01"/></svg>',
+    star:  '<svg viewBox="0 0 24 24" fill="currentColor"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17.9 7.6 20.9l1-6.1-4.4-4.3 6.1-.9L12 3z"/></svg>',
+    fire:  '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2s5 4 5 9a5 5 0 0 1-10 0c0-1.6.6-3 1.5-4.2C9.8 5.3 12 2 12 2z"/><path d="M12 22a6 6 0 0 0 6-6c0-2-1-3.5-2.3-4.7A6.5 6.5 0 0 1 12 22z" opacity=".55"/></svg>',
+    grid:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
+    info:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></svg>',
+  };
+
+  return { $, $$, esc, pad, buildUrl, normalize, allAnimes, findAnime, Store, el, fmtTime, debounce, ICON };
+})();

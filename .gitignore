@@ -1,0 +1,14 @@
+_upload_renamed/
+_upload_temp/
+_map.json
+_shots.json
+upload_progress.json
+_*.py
+_*.js
+_*.png
+_*.jpg
+_*.mp4
+_coversrc/
+_test_media/
+_srv_ranges.py
+_shot_*.jpg

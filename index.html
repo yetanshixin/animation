@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#08080c">
+<meta name="description" content="纯前端动漫展示站，片源托管于 GitHub Releases">
+<title>AnimeHub · 动漫站</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%237c5cff'/><path d='M32 24v52l42-26z' fill='white'/></svg>">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="page-home">
+
+<!-- ══ 顶栏 ═════════════════════════════════════════════════════════════ -->
+<header class="topbar">
+  <div class="wrap" style="display:flex;align-items:center;gap:14px;width:100%">
+    <a class="logo" href="index.html" aria-label="首页">
+      <span class="mark" id="logoMark"></span>
+      <span class="t" id="siteTitle">AnimeHub</span>
+    </a>
+
+    <div class="search" id="searchBox">
+      <span id="searchIconWrap"></span>
+      <input id="q" type="search" placeholder="搜片名、罗马音、类型…" autocomplete="off" enterkeyhint="search" aria-label="搜索">
+      <button class="clear" id="qClear" type="button" aria-label="清空"></button>
+    </div>
+
+    <div class="nav-actions">
+      <button class="icon-btn" id="btnRandom" type="button" title="随便看一部"></button>
+    </div>
+  </div>
+</header>
+
+<!-- ══ Hero ═════════════════════════════════════════════════════════════ -->
+<section class="hero" id="hero" hidden>
+  <div class="wrap">
+    <div class="hero-inner">
+      <div class="hero-bg"><img id="heroImg" alt="" decoding="async"></div>
+      <div class="hero-body">
+        <span class="hero-tag" id="heroTag"></span>
+        <h1 id="heroTitle"></h1>
+        <div class="hero-meta" id="heroMeta"></div>
+        <p class="hero-summary" id="heroSummary"></p>
+        <div class="hero-cta">
+          <a class="btn btn-primary" id="heroPlay"><span id="heroPlayIco"></span><span>立即观看</span></a>
+          <a class="btn btn-ghost" id="heroDetail"><span id="heroDetailIco"></span><span>详情</span></a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ 筛选 ═════════════════════════════════════════════════════════════ -->
+<div class="wrap">
+  <div class="filters">
+    <div class="chips" id="chips"></div>
+  </div>
+</div>
+
+<!-- ══ 列表 ═════════════════════════════════════════════════════════════ -->
+<main class="wrap">
+  <section id="continueSection" hidden>
+    <div class="section-head">
+      <h2>继续观看</h2>
+      <span class="rule"></span>
+      <span class="count" id="continueCount"></span>
+    </div>
+    <div class="grid" id="continueGrid"></div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <h2 id="listTitle">全部动漫</h2>
+      <span class="rule"></span>
+      <span class="count" id="listCount"></span>
+    </div>
+    <div class="grid" id="grid"></div>
+  </section>
+</main>
+
+<!-- ══ 页脚 ═════════════════════════════════════════════════════════════ -->
+<footer class="footer">
+  <div class="wrap">
+    <div class="footer-inner">
+      <span id="footerBrand"></span>
+      <span><a id="footerGithub" target="_blank" rel="noopener">GitHub 仓库</a></span>
+    </div>
+    <div class="notice" id="footerNotice" hidden></div>
+  </div>
+</footer>
+
+<script src="data/library.js"></script>
+<script src="js/common.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
