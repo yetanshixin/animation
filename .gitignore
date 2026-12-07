@@ -13,3 +13,7 @@ _coversrc/
 _test_media/
 _srv_ranges.py
 _shot_*.jpg
+
+.wrangler/
+worker/index.js
+worker/_min.js

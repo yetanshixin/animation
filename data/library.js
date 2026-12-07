@@ -3,7 +3,7 @@ window.LIBRARY = {
     "title": "超能力魔美",
     "tagline": "纯前端动漫站 · 片源托管于 GitHub Releases",
     "repo": "yetanshixin/animation",
-    "proxy": "",
+    "proxy": "https://anime-proxy-pages.pages.dev",
     "github": "https://github.com/yetanshixin/animation",
     "notice": "本站为纯静态展示站，片源由 GitHub Releases 提供。"
   },
