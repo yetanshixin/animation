@@ -3,6 +3,7 @@ _upload_temp/
 _map.json
 _shots.json
 upload_progress.json
+_token.txt
 _*.py
 _*.js
 _*.png

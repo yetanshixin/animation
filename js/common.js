@@ -17,14 +17,29 @@ const AH = (() => {
   /**
    * 由 release 模板生成一集直链。
    * {ep}  原始集号   {ep2} 补零2位   {ep3} 补零3位
+   *
+   * 若配置了 site.proxy（Worker 代理地址），自动改写为代理 URL：
+   *   https://<worker>/<tag>/<file>
+   * 这样浏览器能直接播放（Releases 原链无 CORS，播不了）。
    */
   function buildUrl(release, ep) {
-    if (!release || !release.base || !release.file) return "";
-    const base = release.base.endsWith("/") ? release.base : release.base + "/";
+    if (!release || !release.file) return "";
+
     const file = release.file
       .replace(/\{ep3\}/g, pad(ep, 3))
       .replace(/\{ep2\}/g, pad(ep, 2))
       .replace(/\{ep\}/g, String(ep));
+
+    const proxy = window.LIBRARY?.site?.proxy;
+    if (proxy) {
+      const base = proxy.endsWith("/") ? proxy.slice(0, -1) : proxy;
+      const tag = release.tag || "v1";
+      return `${base}/${tag}/${file}`;
+    }
+
+    // 无代理：退回 GitHub Releases 原直链（浏览器可能播不了）
+    if (!release.base) return "";
+    const base = release.base.endsWith("/") ? release.base : release.base + "/";
     return base + file;
   }
 

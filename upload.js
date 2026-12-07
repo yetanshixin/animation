@@ -23,8 +23,7 @@ const fs = require("fs");
 const path = require("path");
 const https = require("https");
 
-const TOKEN = process.env.GITHUB_TOKEN;
-const REPO = process.env.REPO || "yetanshixin/animation";
+const TOKEN = process.env.GITHUB_TOKEN;const REPO = process.env.REPO || "yetanshixin/animation";
 const TAG = process.env.TAG || "v1";
 const SRC_DIR = process.env.SRC_DIR || "D:/momei/【480P】超能力魔美【1987】【TV版】";
 const RENAME_DIR = process.env.RENAME_DIR || path.resolve("_upload_renamed");
