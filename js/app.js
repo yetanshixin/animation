@@ -7,6 +7,7 @@
 
   const state = {
     genre: "全部",
+    kind: "全部",
     query: "",
   };
 
@@ -71,6 +72,28 @@
   }
 
   /* ── 筛选条 ───────────────────────────────────────────────────────── */
+  /* ── 类型筛选：全部 / TV / 剧场版 ─────────────────────────────────── */
+  const KINDS = [
+    { key: "全部", label: "全部" },
+    { key: "tv", label: "TV" },
+    { key: "movie", label: "剧场版" },
+  ];
+
+  function paintKinds() {
+    const box = $("#kinds");
+    if (!box) return;
+    box.innerHTML = KINDS
+      .map((k) => `<button class="chip" type="button" data-k="${k.key}" aria-pressed="${k.key === state.kind}">${k.label}</button>`)
+      .join("");
+    box.onclick = (e) => {
+      const c = e.target.closest(".chip");
+      if (!c) return;
+      state.kind = c.dataset.k;
+      $$("#kinds .chip").forEach((x) => x.setAttribute("aria-pressed", String(x === c)));
+      renderList();
+    };
+  }
+
   function paintChips(list) {
     const genres = new Set();
     list.forEach((a) => a.genres.forEach((g) => genres.add(g)));
@@ -83,7 +106,7 @@
       const c = e.target.closest(".chip");
       if (!c) return;
       state.genre = c.dataset.g;
-      AH.$all("#chips .chip").forEach((x) => x.setAttribute("aria-pressed", String(x === c)));
+      $$("#chips .chip").forEach((x) => x.setAttribute("aria-pressed", String(x === c)));
       renderList();
     };
   }
@@ -99,7 +122,7 @@
                onerror="AH.coverFallback(this)" alt="${esc(a.title)} 海报" loading="lazy" decoding="async">
           ${a.year ? `<span class="badge-year">${a.year}</span>` : ""}
           ${a.rating ? `<span class="badge-rating">★ ${a.rating}</span>` : ""}
-          <span class="badge-eps">${a.total} 集</span>
+          <span class="badge-eps">${a.kind === "movie" ? "剧场版" : `${a.total} 集`}</span>
           <div class="play-hint"><span>${ICON.play}</span></div>
           ${ratio > 0 ? `<div class="watch-bar"><i style="width:${Math.round(ratio * 100)}%"></i></div>` : ""}
         </div>
@@ -126,6 +149,7 @@
   function filtered(list) {
     const q = state.query.trim().toLowerCase();
     return list.filter((a) => {
+      if (state.kind !== "全部" && a.kind !== state.kind) return false;
       if (state.genre !== "全部" && !a.genres.includes(state.genre)) return false;
       if (!q) return true;
       const hay = [a.title, a.titleRomaji, a.studio, a.summary, ...a.genres]
@@ -142,7 +166,11 @@
     const title = $("#listTitle");
     const count = $("#listCount");
 
-    title.textContent = state.query ? `搜索「${state.query}」` : (state.genre === "全部" ? "全部动漫" : state.genre);
+    const kindLabel = state.kind === "movie" ? "剧场版" : state.kind === "tv" ? "TV" : "";
+    const genreLabel = state.genre === "全部" ? "" : state.genre;
+    title.textContent = state.query
+      ? `搜索「${state.query}」`
+      : (kindLabel || genreLabel ? [kindLabel, genreLabel].filter(Boolean).join(" · ") : "全部动漫");
     count.textContent = `${out.length} 部`;
 
     if (!out.length) {
@@ -259,6 +287,7 @@
     }
 
     paintHero(list);
+    paintKinds();
     paintChips(list);
     renderContinue();
     renderList();

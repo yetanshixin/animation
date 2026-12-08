@@ -8,7 +8,7 @@
 window.__ANIME_FILES__ = [
   "esper-mami.js",
   "on-your-mark-1995.js",
-  "ghiblies-episode-2-2002.js",
+  "the-red-turtle-2016.js",
 ];
 
 /* 注册函数：每个动漫文件里调用 registerAnime({...}) */

@@ -13,6 +13,9 @@ _coversrc/
 _test_media/
 _srv_ranges.py
 _shot_*.jpg
+_transcoded/
+_transcode.log
+_run_transcode.bat
 
 .wrangler/
 worker/index.js
