@@ -123,6 +123,8 @@ const AH = (() => {
       genres: anime.genres || [],
       episodes,
       total: episodes.length,
+      // 类型：单集=剧场版，多集=TV。也可在动漫文件里显式写 kind: "movie" / "tv"
+      kind: anime.kind || (episodes.length > 1 ? "tv" : "movie"),
       cover: covers.cover,
       banner: covers.banner,
       coverChain: covers.coverChain,

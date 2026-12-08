@@ -302,6 +302,14 @@ button { font: inherit; color: inherit; cursor: pointer; }
   padding-bottom: 2px;
 }
 .chips::-webkit-scrollbar { display: none; }
+/* 类型行（TV / 剧场版）比分类行略小、留一点间距 */
+.chips.kinds { margin-bottom: 8px; }
+.chips.kinds .chip {
+  min-height: 32px;
+  padding: 0 18px;
+  font-size: 13px;
+  font-weight: 600;
+}
 .chip {
   flex: none;
   min-height: 36px;

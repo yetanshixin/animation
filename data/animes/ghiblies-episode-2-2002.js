@@ -12,7 +12,7 @@ registerAnime({
   "summary": "百濑义行执导的吉卜力短片集第二弹，以独特的速写笔触描绘工作室日常与幻想小品，全长约 24 分钟。",
   "release": {
     "tag": "ghibli",
-    "file": "ghiblies-episode-2-2002.mkv"
+    "file": "ghiblies-episode-2-2002.mp4"
   },
   "episodeCount": 1,
   "episodeTitles": { "1": "Ghiblies Episode 2" }
