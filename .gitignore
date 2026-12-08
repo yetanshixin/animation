@@ -16,6 +16,9 @@ _shot_*.jpg
 _transcoded/
 _transcode.log
 _run_transcode.bat
+_upload*.log
+_pending.txt
+_ghproxy.log
 
 .wrangler/
 worker/index.js

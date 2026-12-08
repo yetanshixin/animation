@@ -1,10 +1,10 @@
-/* 吉卜力工作室特别短片集 2 —— Ghiblies Episode 2 */
+/* 吉卜力工作室特別短片合輯2 —— Ghiblies Episode 2 (2002)
+ * 封面按约定自动读取：assets/cover/ghiblies-episode-2-2002.jpg（没有就回退占位图）*/
 registerAnime({
   "id": "ghiblies-episode-2-2002",
-  "title": "吉卜力工作室特别短片集2",
+  "title": "吉卜力工作室特別短片合輯2",
   "titleRomaji": "Ghiblies Episode 2",
   "year": 2002,
-  "season": "夏",
   "genres": ["短片", "喜剧", "日常"],
   "status": "已完结",
   "rating": 7.4,
@@ -15,5 +15,5 @@ registerAnime({
     "file": "ghiblies-episode-2-2002.mp4"
   },
   "episodeCount": 1,
-  "episodeTitles": { "1": "Ghiblies Episode 2" }
+  "episodeTitles": { "1": "吉卜力工作室特別短片合輯2" }
 });

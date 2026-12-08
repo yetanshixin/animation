@@ -11,7 +11,25 @@
 
 ## 一、加一部新动漫（最常做的事）
 
-三步，封面靠**文件名自动识别**，不用写路径。
+### 最快：一条命令
+
+```bash
+# TV 番（多集）
+python add_anime.py --id slamdunk --title "灌篮高手" --year 1993 --episodes 101 \
+    --genres 热血,运动,校园 --tag v2 --file "ep{ep3}.mp4" --cover D:/封面/slamdunk.jpg
+
+# 剧场版（单集）
+python add_anime.py --id your-name-2016 --title "你的名字。" --year 2016 \
+    --genres 奇幻,恋爱 --file "your-name-2016.mp4" --cover cover.jpg --rating 8.4
+```
+
+它会自动：生成 `data/animes/<id>.js` → 处理封面（海报 600×840 + 横幅 1280×720）→ 登记进 `index.js`。
+
+只补封面：`python add_anime.py --id esper-mami --cover-only D:/mami/魔美.jpg`
+
+### 手动：三步
+
+封面靠**文件名自动识别**，不用写路径。
 
 ### 1. 新建动漫文件
 在 `data/animes/` 下新建一个文件，比如 `slamdunk.js`，内容：
@@ -134,10 +152,20 @@ upload.js               批量上传脚本（可选）
 ```
 
 ### 加新动漫速查
-1. `data/animes/` 新建 `xxx.js`（复制 `esper-mami.js` 改）
-2. `data/animes/index.js` 列表加一行 `"xxx.js"`
-3. 视频传到对应 Release
-4. 推送
+1. `python add_anime.py --id xxx --title "片名" ...` （自动生成数据 + 封面 + 登记）
+2. 视频传到对应 Release
+3. 推送
+
+### 数据自检
+`js/validate.js` 会在数据加载完后检查所有条目，有问题在 F12 控制台打红字，并在右下角提示。会抓：
+- 缺 `id` / `title` / `release.file`
+- `id` 重复
+- 多集但 `file` 模板没 `{ep}` 占位符（会导致所有集指向同一文件）
+- 未知占位符、非 mp4 扩展名、`.mkv`（浏览器播不了）
+- `episodeTitles` 键不是数字或超出集数
+- 字段名拼错（未知字段）
+
+**无问题时完全静默，不影响页面。**
 
 ---
 
