@@ -533,6 +533,19 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .video-box { position: relative; background: #000; aspect-ratio: 16 / 9; width: 100%; }
 .video-box video { width: 100%; height: 100%; display: block; background: #000; }
 
+/* 字幕样式（WebVTT 渲染）*/
+.video-box video::cue {
+  background: rgba(0, 0, 0, .55);
+  color: #fff;
+  font-family: "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", system-ui, sans-serif;
+  font-size: clamp(15px, 2.4vw, 26px);
+  line-height: 1.45;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .9);
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+.video-box video::cue(b) { color: #ffe57a; font-weight: 700; }
+
 /* 播放器自绘遮罩（仅用于加载 / 出错 / 大播放键） */
 .overlay {
   position: absolute; inset: 0; z-index: 5;
@@ -735,6 +748,22 @@ button { font: inherit; color: inherit; cursor: pointer; }
   display: inline-flex; align-items: center; gap: 6px;
 }
 .speed-pill:hover { color: var(--text); border-color: var(--line-2); }
+
+/* 字幕语言切换 */
+.sub-pick { display: inline-flex; }
+.sub-btn {
+  min-height: 40px; padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--text);
+  font-weight: 700; font-size: 12px;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.sub-btn svg { width: 17px; height: 17px; display: block; flex: none; }
+.sub-btn:hover { border-color: var(--line-2); }
+.sub-btn.off { color: var(--text-dim); opacity: .6; }
+.sub-btn.off svg { opacity: .5; }
 
 /* 键盘快捷键浮层 */
 .kbd-hint {

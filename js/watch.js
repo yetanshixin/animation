@@ -6,7 +6,7 @@
  * ==========================================================================*/
 
 (() => {
-  const { $, $$, esc, findAnime, allAnimes, Store, ICON, fmtTime } = AH;
+  const { $, $$, esc, findAnime, allAnimes, Store, Subs, ICON, fmtTime } = AH;
 
   const video = $("#video");
 
@@ -80,6 +80,7 @@
     showLoading();
     video.src = url;
     video.load();
+    applySubtitle(ep);
 
     // 断点续播
     const saved = Store.getPos(a.id, ep);
@@ -92,6 +93,68 @@
 
     // 更新 URL（不刷新，便于分享/回退）
     history.replaceState(null, "", `watch.html?id=${encodeURIComponent(a.id)}&ep=${ep}`);
+  }
+
+  /* ── 字幕 ─────────────────────────────────────────────────────────── */
+  /**
+   * 字幕用 <track> 外挂，第一条默认开启。
+   * 源：数据里显式写的 sub，或 assets/subs/index.json 清单（支持多语言）。
+   */
+  function applySubtitle(ep) {
+    video.querySelectorAll("track").forEach((t) => t.remove());
+
+    const item = state.anime.episodes.find((e) => e.ep === ep);
+    let list = Subs.listFor(state.anime.id, ep);
+    // 数据里显式写的单条字幕优先
+    if (item && item.sub) list = [{ src: item.sub, label: "中文", lang: "zh" }];
+    state.subList = list;
+
+    list.forEach((s, i) => {
+      const track = document.createElement("track");
+      track.kind = "subtitles";
+      track.label = s.label;
+      track.srclang = s.lang;
+      track.src = s.src;
+      if (i === 0) track.default = true;
+      video.appendChild(track);
+    });
+
+    if (!list.length) return;
+
+    // 默认开启第一条
+    const turnOn = () => {
+      try {
+        const tracks = video.textTracks;
+        for (let i = 0; i < tracks.length; i++) {
+          tracks[i].mode = i === 0 ? "showing" : "hidden";
+        }
+      } catch {}
+    };
+    video.addEventListener("loadedmetadata", turnOn, { once: true });
+    video.querySelectorAll("track").forEach((t) => t.addEventListener("load", turnOn));
+    setTimeout(turnOn, 300);
+    setTimeout(turnOn, 1200);
+
+    paintSubPicker(list);
+  }
+
+  /* ── 字幕语言选择器 ───────────────────────────────────────────────── */
+  function paintSubPicker(list) {
+    const box = $("#subPick");
+    if (!box) return;
+    if (list.length <= 1) { box.innerHTML = ""; box.hidden = true; return; }
+    box.hidden = false;
+    box.innerHTML = `<button class="sub-btn" type="button" id="subToggle" title="字幕">
+      ${ICON.sub}<span>${esc(list[0].label)}</span></button>`;
+    $("#subToggle").onclick = (e) => {
+      e.stopPropagation();
+      const cur = video.textTracks[0];
+      const showing = cur && cur.mode === "showing";
+      for (let i = 0; i < video.textTracks.length; i++) {
+        video.textTracks[i].mode = showing ? "hidden" : (i === 0 ? "showing" : "hidden");
+      }
+      $("#subToggle").classList.toggle("off", showing);
+    };
   }
 
   /* ── 覆盖层 ───────────────────────────────────────────────────────── */
@@ -400,7 +463,8 @@
     bind();
     bindSeek();
 
-    loadEpisode(startEp, { resume: true });
+    // 先拿字幕清单再载入，保证首帧就有字幕
+    Subs.load().finally(() => loadEpisode(startEp, { resume: true }));
 
     $("#linkDetail").href = `watch.html?id=${encodeURIComponent(state.anime.id)}`;
     $("#bPlay").innerHTML = ICON.play;

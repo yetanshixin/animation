@@ -101,6 +101,7 @@ const AH = (() => {
         ep: e.ep ?? i + 1,
         title: e.title || `第 ${e.ep ?? i + 1} 集`,
         url: e.url || buildUrl(anime.release, e.ep ?? i + 1),
+        sub: e.sub || "",
       }));
     } else {
       // 由 episodeCount 生成
@@ -112,9 +113,24 @@ const AH = (() => {
           ep,
           title: titles[ep] || titles[String(ep)] || `第 ${ep} 集`,
           url: buildUrl(anime.release, ep),
+          sub: "",
         };
       });
     }
+
+    // 字幕：显式 subtitles 字段优先；否则由 Subs 清单决定（见下方 Subs 模块）
+    const explicit = anime.subtitles;
+    const n = episodes.length;
+    episodes.forEach((e) => {
+      if (e.sub) return;
+      if (explicit) {
+        if (typeof explicit === "string") e.sub = explicit;
+        else if (Array.isArray(explicit)) e.sub = explicit[e.ep - 1] || "";
+        else if (explicit[e.ep]) e.sub = explicit[e.ep];
+        return;
+      }
+      e.sub = "";   // 交给 Subs.resolve() 按清单补
+    });
 
     const covers = buildCoverChain(anime);
 
@@ -146,6 +162,50 @@ const AH = (() => {
     const raw = src.find((a) => a.id === id);
     return raw ? normalize(raw) : null;
   }
+
+  /* ── 字幕清单 ─────────────────────────────────────────────────────── */
+  /**
+   * 字幕清单 assets/subs/index.json
+   * 值可以是：
+   *   "xxx.vtt"                                    单条字幕
+   *   { "1": "xxx-ep001.vtt", ... }                多集
+   *   [ {src, label, lang}, ... ]                  多语言（同一集多条）
+   */
+  const Subs = {
+    _map: null,
+    _loading: null,
+    load() {
+      if (this._map) return Promise.resolve(this._map);
+      if (this._loading) return this._loading;
+      this._loading = fetch("assets/subs/index.json", { cache: "no-cache" })
+        .then((r) => (r.ok ? r.json() : {}))
+        .catch(() => ({}))
+        .then((m) => { this._map = m || {}; return this._map; });
+      return this._loading;
+    },
+    /** 取某部某集的字幕列表：[{src,label,lang}]，无则空数组 */
+    listFor(animeId, ep) {
+      const m = this._map;
+      if (!m) return [];
+      let v = m[animeId];
+      if (!v) return [];
+      // 多集：取对应集
+      if (!Array.isArray(v) && typeof v === "object") {
+        v = v[ep] || v[String(ep)] || v["_single"] || "";
+      }
+      if (!v) return [];
+      const arr = Array.isArray(v) ? v : [{ src: v }];
+      return arr.map((x) => {
+        const o = typeof x === "string" ? { src: x } : x;
+        const src = o.src || "";
+        return {
+          src: src.startsWith("assets/") || src.startsWith("http") ? src : `assets/subs/${src}`,
+          label: o.label || "中文",
+          lang: o.lang || "zh",
+        };
+      }).filter((o) => o.src);
+    },
+  };
 
   /* ── 本地进度存储 ─────────────────────────────────────────────────── */
   const Store = {
@@ -241,7 +301,8 @@ const AH = (() => {
     fire:  '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2s5 4 5 9a5 5 0 0 1-10 0c0-1.6.6-3 1.5-4.2C9.8 5.3 12 2 12 2z"/><path d="M12 22a6 6 0 0 0 6-6c0-2-1-3.5-2.3-4.7A6.5 6.5 0 0 1 12 22z" opacity=".55"/></svg>',
     grid:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
     info:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></svg>',
+    sub:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M7 12.5h4M13 12.5h4M7 16h7"/></svg>',
   };
 
-  return { $, $$, esc, pad, buildUrl, normalize, allAnimes, findAnime, coverFallback, Store, el, fmtTime, debounce, ICON };
+  return { $, $$, esc, pad, buildUrl, normalize, allAnimes, findAnime, coverFallback, Store, Subs, el, fmtTime, debounce, ICON };
 })();
