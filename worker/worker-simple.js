@@ -52,9 +52,19 @@ export default {
         return new Response("Upstream " + up.status, { status: up.status, headers: cors });
       }
 
+      // 按扩展名给正确的 MIME，避免 mkv 被误标成 mp4
+      const ext = (file.split(".").pop() || "").toLowerCase();
+      const MIME = {
+        mp4: "video/mp4",
+        m4v: "video/mp4",
+        webm: "video/webm",
+        mkv: "video/x-matroska",
+        mov: "video/quicktime",
+        avi: "video/x-msvideo",
+      };
       const out = {
         ...cors,
-        "Content-Type": "video/mp4",
+        "Content-Type": MIME[ext] || "application/octet-stream",
         "Accept-Ranges": "bytes",
         "Cache-Control": "public, max-age=86400",
       };
