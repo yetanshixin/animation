@@ -188,11 +188,14 @@
 
   /* ── 继续观看 ─────────────────────────────────────────────────────── */
   function renderContinue() {
-    const list = allAnimes().filter((a) => {
-      const r = Store.ratio(a.id, a.total);
-      const last = Store.lastEp(a.id);
-      return last && r < 1;
-    });
+    const list = allAnimes()
+      .filter((a) => {
+        const r = Store.ratio(a.id, a.total);
+        const last = Store.lastEp(a.id);
+        return last && r < 1;
+      })
+      // 最近看的排最前
+      .sort((a, b) => Store.lastAt(b.id) - Store.lastAt(a.id));
 
     const sec = $("#continueSection");
     if (!list.length) { sec.hidden = true; return; }

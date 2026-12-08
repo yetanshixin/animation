@@ -254,6 +254,17 @@ const AH = (() => {
       const unfinished = nums.filter((n) => !all[n].done).sort((a, b) => b - a);
       return unfinished[0] ?? Math.max(...nums);
     },
+    /** 某部最近一次观看的时间戳（毫秒），没有则 0 */
+    lastAt(animeId) {
+      const all = this._read()[animeId];
+      if (!all) return 0;
+      let max = 0;
+      for (const k of Object.keys(all)) {
+        const at = all[k]?.at || 0;
+        if (at > max) max = at;
+      }
+      return max;
+    },
     clear() { this._write({}); },
   };
 
