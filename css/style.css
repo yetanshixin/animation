@@ -271,7 +271,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
   transition: .18s var(--ease);
   -webkit-tap-highlight-color: transparent;
 }
-.btn svg { width: 18px; height: 18px; flex: none; }
+.btn svg { width: 18px; height: 18px; flex: none; display: block; }
+/* 图标外层 span 设为 flex，消除行内基线留白导致的"偏上" */
+.btn > span { display: inline-flex; align-items: center; justify-content: center; gap: 8px; line-height: 0; }
+.btn > span > span { line-height: 1; }
 .btn:hover { transform: translateY(-2px); border-color: rgba(255,255,255,.3); }
 .btn:active { transform: translateY(0); }
 .btn-primary {
