@@ -47,6 +47,51 @@ const AH = (() => {
    * 把 library.js 里一条 anime 标准化成页面可用的结构：
    * { ...原字段, episodes: [{ep,title,url}], total, watched() }
    */
+  const PLACEHOLDER = "assets/cover/placeholder.svg";
+  const COVER_EXTS = ["jpg", "jpeg", "png", "webp"];
+
+  /**
+   * 封面约定：把图片放进 assets/cover/，文件名 = 动漫 id 即可自动当封面。
+   *   assets/cover/<id>.jpg / .png / .webp   → 海报
+   *   assets/cover/<id>-banner.jpg ...       → 首页大图（没有则退回海报）
+   * 显式写了 cover / banner 字段则以字段为准。
+   */
+  function buildCoverChain(anime) {
+    const id = anime.id;
+    const byId = (suffix) => COVER_EXTS.map((ext) => `assets/cover/${id}${suffix}.${ext}`);
+
+    // 海报：显式 > <id>.ext > 占位
+    let cover = anime.cover ? [anime.cover] : byId("");
+    cover = cover.concat(PLACEHOLDER);
+
+    // 大图：显式 banner > 显式 cover > <id>-banner.ext > 海报链
+    let banner;
+    if (anime.banner) banner = [anime.banner];
+    else if (anime.cover) banner = [anime.cover];
+    else banner = byId("-banner");
+    banner = banner.concat(cover);
+
+    return {
+      cover: cover[0],
+      banner: banner[0],
+      coverChain: [...new Set(cover)],
+      bannerChain: [...new Set(banner)],
+    };
+  }
+
+  /** img 加载失败时，沿候选链换下一张；全部失败则用占位图 */
+  function coverFallback(img) {
+    const chain = (img.dataset.chain || "").split("|").filter(Boolean);
+    const i = parseInt(img.dataset.i || "0", 10);
+    if (i + 1 < chain.length) {
+      img.dataset.i = String(i + 1);
+      img.src = chain[i + 1];
+    } else {
+      img.onerror = null;
+      if (img.src.indexOf(PLACEHOLDER) === -1) img.src = PLACEHOLDER;
+    }
+  }
+
   function normalize(anime) {
     let episodes = [];
 
@@ -71,13 +116,17 @@ const AH = (() => {
       });
     }
 
+    const covers = buildCoverChain(anime);
+
     return {
       ...anime,
       genres: anime.genres || [],
       episodes,
       total: episodes.length,
-      cover: anime.cover || "assets/cover/placeholder.svg",
-      banner: anime.banner || anime.cover || "assets/cover/placeholder.svg",
+      cover: covers.cover,
+      banner: covers.banner,
+      coverChain: covers.coverChain,
+      bannerChain: covers.bannerChain,
     };
   }
 
@@ -192,5 +241,5 @@ const AH = (() => {
     info:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></svg>',
   };
 
-  return { $, $$, esc, pad, buildUrl, normalize, allAnimes, findAnime, Store, el, fmtTime, debounce, ICON };
+  return { $, $$, esc, pad, buildUrl, normalize, allAnimes, findAnime, coverFallback, Store, el, fmtTime, debounce, ICON };
 })();

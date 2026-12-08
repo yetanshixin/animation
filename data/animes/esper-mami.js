@@ -16,8 +16,6 @@ registerAnime({
   "rating": 8.6,
   "studio": "SHIN-EI",
   "summary": "藤子·F·不二雄原作。女中学生佐仓魔美继承了超能力，与神秘生物康波科一起，用 ESP 力量解决身边种种事件。1987 年 TV 版，全 119 集。",
-  "cover": "assets/cover/mami.jpg",
-  "banner": "assets/cover/mami-banner.jpg",
   "featured": true,
   "release": {
     "tag": "v1",

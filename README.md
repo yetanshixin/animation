@@ -11,14 +11,14 @@
 
 ## 一、加一部新动漫（最常做的事）
 
-只有两步：
+三步，封面靠**文件名自动识别**，不用写路径。
 
 ### 1. 新建动漫文件
 在 `data/animes/` 下新建一个文件，比如 `slamdunk.js`，内容：
 
 ```js
 registerAnime({
-  id: "slamdunk",                    // 唯一 id（英文/数字/连字符），URL 用
+  id: "slamdunk",                    // 唯一 id（英文/数字/连字符），URL 和封面文件名都用它
   title: "灌篮高手",
   titleRomaji: "Slam Dunk",
   year: 1993,
@@ -28,8 +28,6 @@ registerAnime({
   rating: 9.6,
   studio: "东映动画",
   summary: "一句话简介，支持两三句。",
-  cover: "assets/cover/slamdunk.jpg",        // 竖版海报 3:4.2
-  banner: "assets/cover/slamdunk.jpg",       // 首页大图，可与 cover 相同
   featured: true,                            // 可选：设为首页精选
   release: {
     tag: "v2",                               // Releases 的 tag
@@ -43,7 +41,21 @@ registerAnime({
 
 > 直接复制 `data/animes/esper-mami.js` 改内容最快。
 
-### 2. 在索引里登记
+### 2. 丢封面图进 `assets/cover/`
+
+**把图片命名为动漫的 id 就行**，放到 `assets/cover/`，页面自动用它当封面：
+
+```
+assets/cover/slamdunk.jpg          ← 海报（卡片、详情页）
+assets/cover/slamdunk-banner.jpg   ← 首页大图（可选，没有就用海报）
+```
+
+- 支持 `.jpg` `.jpeg` `.png` `.webp`，横竖图都可以
+- 只放一张 `slamdunk.jpg` 也能用，会自动铺满卡片
+- 一张都不放 → 显示占位图，不会报错
+- 想用别的文件名/路径，才在 `registerAnime` 里显式写 `cover:` / `banner:`
+
+### 3. 在索引里登记
 打开 `data/animes/index.js`，在列表里加一行：
 
 ```js

@@ -17,3 +17,6 @@ _shot_*.jpg
 .wrangler/
 worker/index.js
 worker/_min.js
+
+__pycache__/
+*.pyc

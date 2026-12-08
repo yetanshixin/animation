@@ -3,7 +3,7 @@
  * ==========================================================================*/
 
 (() => {
-  const { $, $$, esc, allAnimes, Store, debounce, ICON } = AH;
+  const { $, $$, esc, allAnimes, Store, debounce, ICON, coverFallback } = AH;
 
   const state = {
     genre: "全部",
@@ -42,8 +42,12 @@
     if (!featured) { hero.hidden = true; return; }
     hero.hidden = false;
 
-    $("#heroImg").src = featured.banner;
-    $("#heroImg").alt = featured.title;
+    const heroImg = $("#heroImg");
+    heroImg.dataset.chain = (featured.bannerChain || []).join("|");
+    heroImg.dataset.i = "0";
+    heroImg.onerror = () => coverFallback(heroImg);
+    heroImg.src = featured.banner;
+    heroImg.alt = featured.title;
     $("#heroTitle").textContent = featured.title;
 
     const meta = [
@@ -91,7 +95,8 @@
     return `
       <a class="card reveal" href="watch.html?id=${encodeURIComponent(a.id)}${lastEp ? `&ep=${lastEp}` : ""}">
         <div class="poster">
-          <img src="${esc(a.cover)}" alt="${esc(a.title)} 海报" loading="lazy" decoding="async">
+          <img src="${esc(a.cover)}" data-chain="${esc((a.coverChain || []).join("|"))}" data-i="0"
+               onerror="AH.coverFallback(this)" alt="${esc(a.title)} 海报" loading="lazy" decoding="async">
           ${a.year ? `<span class="badge-year">${a.year}</span>` : ""}
           ${a.rating ? `<span class="badge-rating">★ ${a.rating}</span>` : ""}
           <span class="badge-eps">${a.total} 集</span>
@@ -173,7 +178,8 @@
       return `
         <a class="card reveal" href="watch.html?id=${encodeURIComponent(a.id)}&ep=${last}">
           <div class="poster">
-            <img src="${esc(a.cover)}" alt="" loading="lazy" decoding="async">
+            <img src="${esc(a.cover)}" data-chain="${esc((a.coverChain || []).join("|"))}" data-i="0"
+                 onerror="AH.coverFallback(this)" alt="" loading="lazy" decoding="async">
             <span class="badge-eps">看到第 ${last} 集</span>
             <div class="play-hint"><span>${ICON.play}</span></div>
             ${pct ? `<div class="watch-bar"><i style="width:${pct}%"></i></div>` : ""}
