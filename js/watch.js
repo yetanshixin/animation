@@ -61,7 +61,7 @@
 
     // 顶栏 / 标题
     $("#nowPlaying").textContent = `${a.title} · ${item.title}`;
-    document.title = `${a.title} ${item.title} · AnimeHub`;
+    document.title = `${a.title} ${item.title} · ${window.SITE_CONFIG?.title || "番剧馆"}`;
     $("#animeTitle").innerHTML = `${esc(a.title)} <span class="ep-no">${esc(item.title)}</span>`;
     $("#animeSub").textContent = [a.titleRomaji, a.year ? `${a.year}${a.season ? " " + a.season : ""}` : "", `共 ${a.total} 集`]
       .filter(Boolean).join(" · ");

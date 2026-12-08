@@ -13,15 +13,15 @@
   /* ── 静态注入 ─────────────────────────────────────────────────────── */
   function paintStatic() {
     const site = window.SITE_CONFIG || window.LIBRARY?.site || {};
-    $("#siteTitle").textContent = site.title || "AnimeHub";
+    $("#siteTitle").textContent = site.title || "番剧馆";
     $("#logoMark").innerHTML = ICON.play;
     $("#searchIconWrap").innerHTML = ICON.search;
     $("#qClear").innerHTML = ICON.close;
     $("#btnRandom").innerHTML = ICON.rewind;
 
-    document.title = `${site.title || "AnimeHub"} · 动漫站`;
+    document.title = `${site.title || "番剧馆"} · 在线追番`;
 
-    $("#footerBrand").innerHTML = `© ${new Date().getFullYear()} ${esc(site.title || "AnimeHub")}`;
+    $("#footerBrand").innerHTML = `© ${new Date().getFullYear()} ${esc(site.title || "番剧馆")}`;
     const gh = $("#footerGithub");
     gh.href = site.github || "#";
     if (!site.github) gh.style.display = "none";
