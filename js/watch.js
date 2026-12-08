@@ -406,5 +406,11 @@
     $("#bPlay").innerHTML = ICON.play;
   }
 
-  document.addEventListener("DOMContentLoaded", boot);
+  // 等动漫数据加载完再启动
+  function whenReady() {
+    if (window.__ANIMES_READY__) boot();
+    else window.addEventListener("animeReady", boot, { once: true });
+  }
+
+  document.addEventListener("DOMContentLoaded", whenReady);
 })();

@@ -30,7 +30,7 @@ const AH = (() => {
       .replace(/\{ep2\}/g, pad(ep, 2))
       .replace(/\{ep\}/g, String(ep));
 
-    const proxy = window.LIBRARY?.site?.proxy;
+    const proxy = window.SITE_CONFIG?.proxy || window.LIBRARY?.site?.proxy;
     if (proxy) {
       const base = proxy.endsWith("/") ? proxy.slice(0, -1) : proxy;
       const tag = release.tag || "v1";
@@ -82,11 +82,17 @@ const AH = (() => {
   }
 
   function allAnimes() {
-    return (window.LIBRARY?.animes || []).map(normalize);
+    const src = (window.__ANIMES__ && window.__ANIMES__.length)
+      ? window.__ANIMES__
+      : (window.LIBRARY?.animes || []);
+    return src.map(normalize);
   }
 
   function findAnime(id) {
-    const raw = (window.LIBRARY?.animes || []).find((a) => a.id === id);
+    const src = (window.__ANIMES__ && window.__ANIMES__.length)
+      ? window.__ANIMES__
+      : (window.LIBRARY?.animes || []);
+    const raw = src.find((a) => a.id === id);
     return raw ? normalize(raw) : null;
   }
 

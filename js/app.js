@@ -12,7 +12,7 @@
 
   /* ── 静态注入 ─────────────────────────────────────────────────────── */
   function paintStatic() {
-    const site = window.LIBRARY?.site || {};
+    const site = window.SITE_CONFIG || window.LIBRARY?.site || {};
     $("#siteTitle").textContent = site.title || "AnimeHub";
     $("#logoMark").innerHTML = ICON.play;
     $("#searchIconWrap").innerHTML = ICON.search;
@@ -247,7 +247,7 @@
         <div class="empty">
           <div class="ico">${ICON.info}</div>
           <h3>片库还是空的</h3>
-          <p>打开 <code>data/library.js</code>，往 animes[] 里加一部就行。</p>
+          <p>在 <code>data/animes/</code> 里新建一个动漫文件，并在 <code>data/animes/index.js</code> 的列表里加一行文件名。</p>
         </div>`;
       return;
     }
@@ -259,5 +259,11 @@
     bind();
   }
 
-  document.addEventListener("DOMContentLoaded", boot);
+  // 等动漫数据加载完再启动（动态加载是异步的）
+  function whenReady() {
+    if (window.__ANIMES_READY__) boot();
+    else window.addEventListener("animeReady", boot, { once: true });
+  }
+
+  document.addEventListener("DOMContentLoaded", whenReady);
 })();

@@ -1,0 +1,45 @@
+/* ============================================================================
+ * 动漫索引 —— 加新动漫就两件事：
+ *   1) 在 data/animes/ 下新建一个 xxx.js 文件（复制 esper-mami.js 改内容）
+ *   2) 在下面的列表里加一行 "xxx.js"
+ * 页面会自动加载并显示，无需改其它文件。
+ * ==========================================================================*/
+
+window.__ANIME_FILES__ = [
+  "esper-mami.js",
+];
+
+/* 注册函数：每个动漫文件里调用 registerAnime({...}) */
+window.__ANIMES__ = window.__ANIMES__ || [];
+window.registerAnime = function (anime) {
+  if (anime && anime.id) window.__ANIMES__.push(anime);
+};
+
+/* 动态加载索引里列出的所有动漫文件，全部加载完后触发 animeReady 事件 */
+(function () {
+  const base = document.currentScript?.src?.replace(/index\.js.*$/, "") || "data/animes/";
+  const files = window.__ANIME_FILES__;
+
+  let pending = files.length;
+  const done = () => {
+    if (--pending <= 0) {
+      window.__ANIMES_READY__ = true;
+      window.dispatchEvent(new Event("animeReady"));
+    }
+  };
+
+  if (!files.length) {
+    window.__ANIMES_READY__ = true;
+    setTimeout(() => window.dispatchEvent(new Event("animeReady")), 0);
+    return;
+  }
+
+  for (const f of files) {
+    const s = document.createElement("script");
+    s.src = base + f;
+    s.async = false;
+    s.onload = done;
+    s.onerror = done; // 单个失败也继续
+    document.head.appendChild(s);
+  }
+})();
