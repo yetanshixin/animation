@@ -23,6 +23,14 @@
     <div class="video-box">
       <video id="video" playsinline preload="metadata"></video>
 
+      <!-- 自绘字幕层：支持拖动位置 + 自定义样式 -->
+      <div class="sub-layer" id="subLayer" hidden>
+        <div class="sub-line" id="subLine"></div>
+      </div>
+
+      <!-- 字幕设置面板 -->
+      <div class="sub-panel" id="subPanel" hidden></div>
+
       <div class="overlay" id="ovLoading">
         <div>
           <div class="spinner"></div>

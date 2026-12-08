@@ -27,6 +27,7 @@ window.__ANIME_FILES__ = [
   "spirited-away-2001.js",
   "tales-from-earthsea-2006.js",
   "the-borrower-arrietty-2010.js",
+  "the-boy-and-the-heron-2023.js",
   "the-cat-returns-2002.js",
   "the-kingdom-of-dreams-and-madness-2013.js",
   "the-racoon-war-1994.js",

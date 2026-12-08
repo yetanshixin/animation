@@ -26,3 +26,5 @@ worker/_min.js
 
 __pycache__/
 *.pyc
+_hero_test/
+_transcode_hero.log

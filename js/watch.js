@@ -97,17 +97,96 @@
 
   /* ── 字幕 ─────────────────────────────────────────────────────────── */
   /**
-   * 字幕用 <track> 外挂，第一条默认开启。
-   * 源：数据里显式写的 sub，或 assets/subs/index.json 清单（支持多语言）。
+   * 字幕用 <track> 外挂，但渲染关掉原生（mode=hidden），
+   * 由 textTracks[i].activeCues（W3C 标准）自己画到 .sub-layer，
+   * 这样才能自由控制字号/描边/颜色/透明度/背景/位置。
    */
+  const SubStyle = {
+    key: "animehub:substyle:v1",
+    def: {
+      size: 24, color: "#ffffff", stroke: "#000000", strokeW: 2,
+      opacity: 1, bgOpacity: 0.55, y: 8, font: "",
+    },
+    data: null,
+    read() {
+      if (this.data) return this.data;
+      try {
+        this.data = { ...this.def, ...(JSON.parse(localStorage.getItem(this.key)) || {}) };
+      } catch { this.data = { ...this.def }; }
+      return this.data;
+    },
+    write(patch) {
+      this.data = { ...this.read(), ...patch };
+      try { localStorage.setItem(this.key, JSON.stringify(this.data)); } catch {}
+      applySubStyle();
+    },
+    reset() {
+      this.data = { ...this.def };
+      try { localStorage.removeItem(this.key); } catch {}
+      applySubStyle();
+    },
+  };
+
+  /** 把样式变量写到字幕层 */
+  function applySubStyle() {
+    const s = SubStyle.read();
+    const line = $("#subLine");
+    const layer = $("#subLayer");
+    if (!line || !layer) return;
+    line.style.setProperty("--sub-size", `${s.size}px`);
+    line.style.setProperty("--sub-color", s.color);
+    line.style.setProperty("--sub-stroke", s.stroke);
+    line.style.setProperty("--sub-stroke-w", `${s.strokeW}px`);
+    line.style.setProperty("--sub-opacity", String(s.opacity));
+    line.style.setProperty("--sub-bg", `rgba(0,0,0,${s.bgOpacity})`);
+    line.style.setProperty("--sub-y", `${s.y}%`);
+    line.style.bottom = `${s.y}%`;
+    if (s.font) line.style.setProperty("--sub-font", s.font);
+    else line.style.removeProperty("--sub-font");
+    layer.classList.toggle("hide-bg", s.bgOpacity <= 0.01);
+  }
+
+  /** 启动自绘字幕循环 */
+  let subRaf = 0;
+  function startSubRender() {
+    cancelAnimationFrame(subRaf);
+    const layer = $("#subLayer");
+    const line = $("#subLine");
+    if (!layer || !line) return;
+
+    const tick = () => {
+      let text = "";
+      const tracks = video.textTracks;
+      for (let i = 0; i < tracks.length; i++) {
+        const tt = tracks[i];
+        if (tt.mode !== "hidden" && tt.mode !== "showing") continue;
+        const cues = tt.activeCues;
+        if (cues && cues.length) {
+          text = Array.from(cues).map((c) => c.text).join("\n");
+          break;
+        }
+      }
+      // 去掉 VTT 里的 <i>/<b> 标签，保留纯文本（自绘层不做富文本）
+      text = text.replace(/<[^>]+>/g, "").trim();
+      if (text) {
+        if (line.textContent !== text) line.textContent = text;
+        layer.hidden = false;
+      } else {
+        layer.hidden = true;
+      }
+      subRaf = requestAnimationFrame(tick);
+    };
+    tick();
+  }
+
   function applySubtitle(ep) {
     video.querySelectorAll("track").forEach((t) => t.remove());
 
     const item = state.anime.episodes.find((e) => e.ep === ep);
     let list = Subs.listFor(state.anime.id, ep);
-    // 数据里显式写的单条字幕优先
     if (item && item.sub) list = [{ src: item.sub, label: "中文", lang: "zh" }];
     state.subList = list;
+    state.subOn = list.length > 0;
 
     list.forEach((s, i) => {
       const track = document.createElement("track");
@@ -115,20 +194,23 @@
       track.label = s.label;
       track.srclang = s.lang;
       track.src = s.src;
-      if (i === 0) track.default = true;
       video.appendChild(track);
     });
 
-    if (!list.length) return;
+    const layer = $("#subLayer");
+    if (!list.length) {
+      if (layer) layer.hidden = true;
+      paintSubPicker(list);
+      return;
+    }
 
-    // 默认开启第一条
+    // 关键：hidden 模式下浏览器不画字幕，但 activeCues 照常更新 → 我们自绘
     const turnOn = () => {
-      try {
-        const tracks = video.textTracks;
-        for (let i = 0; i < tracks.length; i++) {
-          tracks[i].mode = i === 0 ? "showing" : "hidden";
-        }
-      } catch {}
+      const tracks = video.textTracks;
+      for (let i = 0; i < tracks.length; i++) {
+        tracks[i].mode = state.subOn ? "hidden" : "disabled";
+      }
+      startSubRender();
     };
     video.addEventListener("loadedmetadata", turnOn, { once: true });
     video.querySelectorAll("track").forEach((t) => t.addEventListener("load", turnOn));
@@ -142,19 +224,131 @@
   function paintSubPicker(list) {
     const box = $("#subPick");
     if (!box) return;
-    if (list.length <= 1) { box.innerHTML = ""; box.hidden = true; return; }
+    box.innerHTML = "";
+    if (!list.length) { box.hidden = true; return; }
     box.hidden = false;
-    box.innerHTML = `<button class="sub-btn" type="button" id="subToggle" title="字幕">
-      ${ICON.sub}<span>${esc(list[0].label)}</span></button>`;
+
+    const multi = list.length > 1;
+    box.innerHTML = `<button class="sub-btn" type="button" id="subToggle" title="字幕开关">
+        ${ICON.sub}<span>${esc(list[0].label)}</span></button>
+      <button class="sub-btn sub-gear" type="button" id="subGear" title="字幕设置">${ICON.gear}</button>`;
+
     $("#subToggle").onclick = (e) => {
       e.stopPropagation();
-      const cur = video.textTracks[0];
-      const showing = cur && cur.mode === "showing";
-      for (let i = 0; i < video.textTracks.length; i++) {
-        video.textTracks[i].mode = showing ? "hidden" : (i === 0 ? "showing" : "hidden");
-      }
-      $("#subToggle").classList.toggle("off", showing);
+      state.subOn = !state.subOn;
+      video.textTracks[0] && (video.textTracks[0].mode = state.subOn ? "hidden" : "disabled");
+      $("#subToggle").classList.toggle("off", !state.subOn);
+      if (!state.subOn) $("#subLayer").hidden = true;
     };
+
+    $("#subGear").onclick = (e) => { e.stopPropagation(); toggleSubPanel(); };
+  }
+
+  /* ── 字幕设置面板 ─────────────────────────────────────────────────── */
+  function toggleSubPanel(force) {
+    const p = $("#subPanel");
+    if (!p) return;
+    const show = force ?? p.hidden;
+    p.hidden = !show;
+    if (show) paintSubPanel();
+  }
+
+  function paintSubPanel() {
+    const p = $("#subPanel");
+    const s = SubStyle.read();
+    p.innerHTML = `
+      <div class="sub-panel-head">
+        <b>字幕设置</b>
+        <button class="sub-reset" type="button" id="subReset">恢复默认</button>
+      </div>
+      <div class="sub-row"><label>字号</label>
+        <input type="range" id="stSize" min="12" max="60" step="1" value="${s.size}">
+        <span class="val" id="vSize">${s.size}</span></div>
+      <div class="sub-row"><label>不透明度</label>
+        <input type="range" id="stOp" min="20" max="100" step="1" value="${Math.round(s.opacity*100)}">
+        <span class="val" id="vOp">${Math.round(s.opacity*100)}%</span></div>
+      <div class="sub-row"><label>描边粗细</label>
+        <input type="range" id="stSW" min="0" max="6" step="1" value="${s.strokeW}">
+        <span class="val" id="vSW">${s.strokeW}</span></div>
+      <div class="sub-row"><label>背景深度</label>
+        <input type="range" id="stBg" min="0" max="100" step="1" value="${Math.round(s.bgOpacity*100)}">
+        <span class="val" id="vBg">${Math.round(s.bgOpacity*100)}%</span></div>
+      <div class="sub-row"><label>垂直位置</label>
+        <input type="range" id="stY" min="2" max="70" step="1" value="${s.y}">
+        <span class="val" id="vY">${s.y}%</span></div>
+      <div class="sub-row"><label>文字颜色</label>
+        <input type="color" id="stColor" value="${s.color}">
+        <label style="flex:0 0 auto">描边颜色</label>
+        <input type="color" id="stStroke" value="${s.stroke}"></div>
+      <p class="sub-tip">提示：字幕条可以直接拖动调整位置</p>`;
+
+    const bind = (id, vid, fn, fmt) => {
+      const el = $("#" + id);
+      if (!el) return;
+      el.addEventListener("input", () => {
+        const v = Number(el.value);
+        fn(v);
+        const out = $("#" + vid);
+        if (out) out.textContent = fmt ? fmt(v) : v;
+      });
+    };
+    bind("stSize", "vSize", (v) => SubStyle.write({ size: v }));
+    bind("stOp", "vOp", (v) => SubStyle.write({ opacity: v / 100 }), (v) => v + "%");
+    bind("stSW", "vSW", (v) => SubStyle.write({ strokeW: v }));
+    bind("stBg", "vBg", (v) => SubStyle.write({ bgOpacity: v / 100 }), (v) => v + "%");
+    bind("stY", "vY", (v) => SubStyle.write({ y: v }), (v) => v + "%");
+
+    $("#stColor").addEventListener("input", (e) => SubStyle.write({ color: e.target.value }));
+    $("#stStroke").addEventListener("input", (e) => SubStyle.write({ stroke: e.target.value }));
+    $("#subReset").onclick = () => { SubStyle.reset(); paintSubPanel(); };
+  }
+
+  /* ── 字幕条拖拽 ───────────────────────────────────────────────────── */
+  function bindSubDrag() {
+    const line = $("#subLine");
+    const box = $(".video-box");
+    if (!line || !box) return;
+
+    let dragging = false, startY = 0, startBottom = 0;
+
+    const down = (e) => {
+      if (line.textContent.trim() === "") return;   // 没字幕不拖
+      dragging = true;
+      line.classList.add("dragging");
+      const h = box.getBoundingClientRect().height || 1;
+      startY = e.clientY;
+      startBottom = parseFloat(line.style.bottom) || SubStyle.read().y;
+      line.setPointerCapture?.(e.pointerId);
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    const move = (e) => {
+      if (!dragging) return;
+      const h = box.getBoundingClientRect().height || 1;
+      const dyPct = ((startY - e.clientY) / h) * 100;   // 上移为正
+      let y = startBottom + dyPct;
+      y = Math.max(2, Math.min(70, y));
+      line.style.bottom = `${y}%`;
+      line.style.setProperty("--sub-y", `${y}%`);
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    const up = (e) => {
+      if (!dragging) return;
+      dragging = false;
+      line.classList.remove("dragging");
+      const y = Math.round(parseFloat(line.style.bottom) || SubStyle.read().y);
+      SubStyle.write({ y });
+      paintSubPanel();
+      e.stopPropagation();
+    };
+
+    line.addEventListener("pointerdown", down);
+    line.addEventListener("pointermove", move);
+    line.addEventListener("pointerup", up);
+    line.addEventListener("pointercancel", up);
+    // 拖拽时不要触发播放器点击暂停
+    line.addEventListener("click", (e) => e.stopPropagation());
   }
 
   /* ── 覆盖层 ───────────────────────────────────────────────────────── */
@@ -390,6 +584,9 @@
     // 视频区点击 = 播放/暂停（仅在控件隐藏时）
     $(".video-box").addEventListener("click", (e) => {
       if (e.target.closest(".overlay")) return;
+      if (e.target.closest(".sub-panel")) return;      // 面板内点击不暂停
+      if (e.target.closest(".sub-line")) return;       // 字幕条点击不暂停
+      toggleSubPanel(false);                            // 点别处收起面板
       togglePlay();
     });
   }
@@ -462,6 +659,8 @@
     paintRelated();
     bind();
     bindSeek();
+    applySubStyle();
+    bindSubDrag();
 
     // 先拿字幕清单再载入，保证首帧就有字幕
     Subs.load().finally(() => loadEpisode(startEp, { resume: true }));
