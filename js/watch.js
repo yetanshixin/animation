@@ -529,8 +529,19 @@
     hideTimer = setTimeout(() => {
       if (isFullscreen() && !subPanelOpen()) {
         shell.classList.add("controls-hidden");
+        // 与字幕面板同款做法：直接 hidden，不靠 opacity
+        forceHidePops();
       }
     }, HIDE_DELAY);
+  }
+
+  /** 隐藏时把所有浮层真正关掉（和 subPanel 的 hidden 一致） */
+  function forceHidePops() {
+    const sp = $("#speedPop"); if (sp) sp.hidden = true;
+    const vp = $("#volPop");   if (vp) vp.hidden = true;
+    const osd = $("#osd");     if (osd) { osd.hidden = true; osd.classList.remove("show"); }
+    clearTimeout(volTimer);
+    clearTimeout(osdTimer);
   }
 
   /** 字幕设置面板开着时不隐藏控件 */
