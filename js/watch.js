@@ -522,7 +522,10 @@
   function showControls() {
     const shell = document.querySelector(".player-shell");
     if (!shell) return;
+    const wasHidden = shell.classList.contains("controls-hidden");
     shell.classList.remove("controls-hidden");
+    // 从隐藏态恢复时，抑制 500ms 内的悬停弹窗（避免鼠标恰好停在按钮上自动弹出）
+    if (wasHidden) hoverSuppressUntil = Date.now() + 500;
     clearTimeout(hideTimer);
     if (!isFullscreen()) return;
     // 播放或暂停都计时隐藏；鼠标一动就重新显示，便于暂停后截图
@@ -580,6 +583,7 @@
 
   /* ── 音量悬浮窗 ───────────────────────────────────────────────────── */
   let volTimer = 0;
+  let hoverSuppressUntil = 0;      // 控件条刚恢复时短暂抑制悬停弹窗
 
   function syncMuteIcon() {
     const off = video.muted || video.volume === 0;
@@ -615,7 +619,10 @@
     if (!wrap || !pop) return;
 
     // 悬停显示，移出后延迟关闭（留出移动到弹窗的时间）
-    wrap.addEventListener("mouseenter", openVolPop);
+    wrap.addEventListener("mouseenter", () => {
+      if (Date.now() < hoverSuppressUntil) return;   // 控件条刚恢复，忽略这次悬停
+      openVolPop();
+    });
     wrap.addEventListener("mouseleave", () => closeVolPop(320));
     pop.addEventListener("mouseenter", () => clearTimeout(volTimer));
     pop.addEventListener("mouseleave", () => closeVolPop(220));
