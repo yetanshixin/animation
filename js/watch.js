@@ -596,6 +596,7 @@
     if (!r) return;
     const v = Math.round((video.muted ? 0 : video.volume) * 100);
     r.value = String(v);
+    r.style.setProperty("--vol-pct", v + "%");
     $("#volVal").textContent = String(v);
   }
 
@@ -637,6 +638,7 @@
       const v = Number(range.value) / 100;
       video.volume = v;
       if (v > 0 && video.muted) video.muted = false;
+      range.style.setProperty("--vol-pct", range.value + "%");
       $("#volVal").textContent = range.value;
       syncMuteIcon();
     });
