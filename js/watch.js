@@ -512,14 +512,18 @@
     shell.classList.remove("controls-hidden");
     clearTimeout(hideTimer);
     if (!isFullscreen()) return;
-    // 暂停时不自动隐藏，方便操作
-    if (video.paused) return;
+    // 播放或暂停都计时隐藏；鼠标一动就重新显示，便于暂停后截图
     hideTimer = setTimeout(() => {
-      if (isFullscreen() && !video.paused) {
+      if (isFullscreen() && !subPanelOpen()) {
         shell.classList.add("controls-hidden");
-        toggleSubPanel(false);
       }
     }, HIDE_DELAY);
+  }
+
+  /** 字幕设置面板开着时不隐藏控件 */
+  function subPanelOpen() {
+    const p = $("#subPanel");
+    return p && !p.hidden;
   }
 
   function bindFullscreenAutoHide() {
@@ -542,17 +546,11 @@
     document.addEventListener("fullscreenchange", onFsChange);
     document.addEventListener("webkitfullscreenchange", onFsChange);
 
-    // 播放中重新计时；暂停时立刻显示
+    // 播放/暂停都重新计时（暂停后同样会在鼠标静止后隐藏）
     video.addEventListener("play", () => showControls());
-    video.addEventListener("pause", () => {
-      clearTimeout(hideTimer);
-      shell.classList.remove("controls-hidden");
-    });
+    video.addEventListener("pause", () => showControls());
     // 播放结束也显示
-    video.addEventListener("ended", () => {
-      clearTimeout(hideTimer);
-      shell.classList.remove("controls-hidden");
-    });
+    video.addEventListener("ended", () => showControls());
   }
 
   /* ── 事件绑定 ─────────────────────────────────────────────────────── */
