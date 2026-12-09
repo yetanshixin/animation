@@ -44,6 +44,54 @@ const AH = (() => {
   }
 
   /**
+   * 多源候选列表：按优先级返回同一集的所有可播放地址。
+   *
+   * 背景：*.pages.dev 在国内被 Cloudflare 固定解析到洛杉矶机房（172.66.x），
+   * 实测只有 0~30 KB/s，视频必然转圈；而 GitHub 第三方反代能跑 100~400 KB/s。
+   * 浏览器无法对同一域名换 IP（证书只签 *.pages.dev），所以只能换"源"。
+   *
+   * 顺序：自建代理 → GitHub 反代们 → Releases 原链（兜底）
+   */
+  const GH_PROXIES = [
+    "https://gh-proxy.com/",
+    "https://ghproxy.net/",
+    "https://ghfast.top/",
+  ];
+
+  function buildSources(release, ep) {
+    if (!release || !release.file) return [];
+    const file = release.file
+      .replace(/\{ep3\}/g, pad(ep, 3))
+      .replace(/\{ep2\}/g, pad(ep, 2))
+      .replace(/\{ep\}/g, String(ep));
+    const tag = release.tag || "v1";
+    const origin = `https://github.com/yetanshixin/animation/releases/download/${tag}/${file}`;
+
+    const out = [];
+    const proxy = window.SITE_CONFIG?.proxy || window.LIBRARY?.site?.proxy;
+    if (proxy) {
+      const base = proxy.endsWith("/") ? proxy.slice(0, -1) : proxy;
+      out.push(`${base}/${tag}/${file}`);
+    }
+    // 自定义反代列表（site.js 里可覆盖）
+    const extra = window.SITE_CONFIG?.mirrors;
+    if (Array.isArray(extra)) {
+      extra.forEach((m) => {
+        if (typeof m === "string" && m.trim()) {
+          const b = m.endsWith("/") ? m : m + "/";
+          out.push(b + origin);
+        }
+      });
+    }
+    GH_PROXIES.forEach((p) => out.push(p + origin));
+    if (release.base) {
+      const b = release.base.endsWith("/") ? release.base : release.base + "/";
+      out.push(b + file);
+    }
+    return [...new Set(out)];
+  }
+
+  /**
    * 把 library.js 里一条 anime 标准化成页面可用的结构：
    * { ...原字段, episodes: [{ep,title,url}], total, watched() }
    */
@@ -97,12 +145,16 @@ const AH = (() => {
 
     if (Array.isArray(anime.episodes) && anime.episodes.length) {
       // 显式列表
-      episodes = anime.episodes.map((e, i) => ({
-        ep: e.ep ?? i + 1,
-        title: e.title || `第 ${e.ep ?? i + 1} 集`,
-        url: e.url || buildUrl(anime.release, e.ep ?? i + 1),
-        sub: e.sub || "",
-      }));
+      episodes = anime.episodes.map((e, i) => {
+        const ep = e.ep ?? i + 1;
+        return {
+          ep,
+          title: e.title || `第 ${ep} 集`,
+          url: e.url || buildUrl(anime.release, ep),
+          sources: e.url ? [e.url] : buildSources(anime.release, ep),
+          sub: e.sub || "",
+        };
+      });
     } else {
       // 由 episodeCount 生成
       const n = Math.max(1, Number(anime.episodeCount) || 0);
@@ -113,6 +165,7 @@ const AH = (() => {
           ep,
           title: titles[ep] || titles[String(ep)] || `第 ${ep} 集`,
           url: buildUrl(anime.release, ep),
+          sources: buildSources(anime.release, ep),
           sub: "",
         };
       });
@@ -316,5 +369,5 @@ const AH = (() => {
     gear:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 8.9 19.3a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.7 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09A1.7 1.7 0 0 0 15.1 4.7a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9v.09A1.7 1.7 0 0 0 20.96 10H21a2 2 0 1 1 0 4h-.09A1.7 1.7 0 0 0 19.4 15z"/></svg>',
   };
 
-  return { $, $$, esc, pad, buildUrl, normalize, allAnimes, findAnime, coverFallback, Store, Subs, el, fmtTime, debounce, ICON };
+  return { $, $$, esc, pad, buildUrl, buildSources, normalize, allAnimes, findAnime, coverFallback, Store, Subs, el, fmtTime, debounce, ICON };
 })();

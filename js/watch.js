@@ -75,11 +75,10 @@
     // 选集当前态
     paintEpGrid();
 
-    // 视频
+    // 视频（多源）
     hideOverlay();
     showLoading();
-    video.src = url;
-    video.load();
+    startSources(item.sources && item.sources.length ? item.sources : [url], ep);
     applySubtitle(ep);
 
     // 断点续播
@@ -93,6 +92,94 @@
 
     // 更新 URL（不刷新，便于分享/回退）
     history.replaceState(null, "", `watch.html?id=${encodeURIComponent(a.id)}&ep=${ep}`);
+  }
+
+  /* ── 多源自动切换 ───────────────────────────────────────────────────
+   * pages.dev 在国内被解析到洛杉矶机房，实测 0~30 KB/s，视频必然转圈；
+   * GitHub 第三方反代能跑 100~400 KB/s。浏览器无法对同一域名换 IP，
+   * 所以策略是：主源若在 WATCHDOG 毫秒内没拿到可播放状态，就换下一个源。
+   * 一旦某个源成功播放，本次会话记住它（SOURCE_KEY），下次优先用。
+   */
+  const SOURCE_KEY = "animehub:goodsource:v1";
+  const WATCHDOG = 6000;      // 单源等待上限
+  let srcList = [];
+  let srcIdx = 0;
+  let watchdogTimer = null;
+  let srcSwitched = false;
+
+  function rememberSource(url) {
+    try { localStorage.setItem(SOURCE_KEY, url); } catch {}
+  }
+  function preferredFirst(list) {
+    let pref = "";
+    try { pref = localStorage.getItem(SOURCE_KEY) || ""; } catch {}
+    if (!pref || !list.includes(pref)) return list.slice();
+    return [pref, ...list.filter((u) => u !== pref)];
+  }
+
+  function startSources(list, ep) {
+    srcList = preferredFirst(list.filter(Boolean));
+    srcIdx = 0;
+    srcSwitched = false;
+    if (!srcList.length) {
+      showError("没有可用的片源地址。", "片源缺失");
+      return;
+    }
+    attachSource(srcList[0]);
+  }
+
+  function attachSource(url) {
+    clearTimeout(watchdogTimer);
+    hideOverlay();
+    showLoading();
+    video.src = url;
+    video.load();
+
+    // 6 秒还没 canplay，判定该源太慢，换下一个
+    watchdogTimer = setTimeout(() => {
+      if (video.readyState >= 2) return;   // HAVE_CURRENT_DATA，够播
+      nextSource("源响应太慢");
+    }, WATCHDOG);
+  }
+
+  /* 拖动进度后卡住（代理偶发返回 0 字节）→ 自动换源重试 */
+  let seekGuard = null;
+  function armSeekGuard() {
+    clearTimeout(seekGuard);
+    seekGuard = setTimeout(() => {
+      if (video.seeking || video.readyState >= 2) return;
+      if (srcIdx + 1 < srcList.length) {
+        nextSource("跳转后无响应");
+      }
+    }, 5000);
+  }
+  video.addEventListener("seeking", armSeekGuard);
+  video.addEventListener("seeked", () => clearTimeout(seekGuard));
+
+  function nextSource(reason) {
+    clearTimeout(watchdogTimer);
+    if (srcIdx + 1 >= srcList.length) {
+      if (!srcSwitched) {
+        showError(
+          `所有备用源都没能及时响应（${reason}）。可复制直链到本地播放器，或稍后重试。`,
+          "片源加载超时"
+        );
+      }
+      return;
+    }
+    srcIdx += 1;
+    srcSwitched = true;
+    const next = srcList[srcIdx];
+    console.info(`[source] ${reason}，切换到 ${next}`);
+    const t = video.currentTime;
+    attachSource(next);
+    // 保住播放位置
+    if (t > 1) {
+      video.addEventListener("loadedmetadata", function once() {
+        video.removeEventListener("loadedmetadata", once);
+        try { video.currentTime = t; } catch {}
+      });
+    }
   }
 
   /* ── 字幕 ─────────────────────────────────────────────────────────── */
@@ -753,7 +840,12 @@
     $("#bBack10").onclick = () => seekBy(-10);
     $("#bFwd10").onclick = () => seekBy(+10);
     $("#bFull").onclick = toggleFull;
-    $("#btnRetry").onclick = () => { hideOverlay(); loadEpisode(state.ep); video.play().catch(() => {}); };
+    $("#btnRetry").onclick = () => {
+      hideOverlay();
+      try { localStorage.removeItem(SOURCE_KEY); } catch {}
+      loadEpisode(state.ep);
+      video.play().catch(() => {});
+    };
     $("#btnCopy").onclick = () => copy(currentUrl());
     $("#fbCopy").onclick   = () => copy(currentUrl());
 
@@ -782,8 +874,13 @@
       Store.setPos(state.anime.id, state.ep, video.currentTime, video.duration);
     });
     video.addEventListener("waiting", showLoading);
-    video.addEventListener("playing", hideOverlay);
-    video.addEventListener("canplay", hideOverlay);
+    video.addEventListener("playing", () => {
+      hideOverlay();
+      // 这个源能正常播，记住它
+      if (video.currentSrc) rememberSource(video.currentSrc);
+      clearTimeout(watchdogTimer);
+    });
+    video.addEventListener("canplay", () => { hideOverlay(); clearTimeout(watchdogTimer); });
 
     video.addEventListener("ended", () => {
       Store.markDone(state.anime.id, state.ep);
@@ -791,7 +888,12 @@
       if (!gotoEp(+1)) { hideOverlay(); }
     });
 
+    // 加载失败：先换源，源用尽才报错
     video.addEventListener("error", () => {
+      if (srcIdx + 1 < srcList.length) {
+        nextSource("该源不可用");
+        return;
+      }
       const e = video.error;
       const map = {
         1: "加载被中止。",
