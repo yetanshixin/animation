@@ -464,6 +464,14 @@
     video.currentTime = Math.max(0, Math.min(video.duration, video.currentTime + sec));
   }
 
+  /** 设音量并同步静音按钮图标 */
+  function setVolume(v) {
+    video.volume = Math.max(0, Math.min(1, v));
+    if (video.volume > 0 && video.muted) video.muted = false;
+    $("#bMute").innerHTML = (video.muted || video.volume === 0) ? ICON.mute : ICON.vol;
+    $("#bMute").setAttribute("aria-pressed", String(video.muted || video.volume === 0));
+  }
+
   function setPlayIcon() {
     const playing = !video.paused && !video.ended;
     $("#bPlay").innerHTML = playing
@@ -486,8 +494,65 @@
     if (!document.fullscreenElement) {
       (shell.requestFullscreen || shell.webkitRequestFullscreen || (() => {})).call(shell);
     } else {
-      document.exitFullscreen?.();
+      (document.exitFullscreen || document.webkitExitFullscreen || (() => {})).call(document);
     }
+  }
+
+  /* ── 全屏控件自动隐藏 ─────────────────────────────────────────────── */
+  let hideTimer = 0;
+  const HIDE_DELAY = 2600;
+
+  function isFullscreen() {
+    return !!(document.fullscreenElement || document.webkitFullscreenElement);
+  }
+
+  function showControls() {
+    const shell = document.querySelector(".player-shell");
+    if (!shell) return;
+    shell.classList.remove("controls-hidden");
+    clearTimeout(hideTimer);
+    if (!isFullscreen()) return;
+    // 暂停时不自动隐藏，方便操作
+    if (video.paused) return;
+    hideTimer = setTimeout(() => {
+      if (isFullscreen() && !video.paused) {
+        shell.classList.add("controls-hidden");
+        toggleSubPanel(false);
+      }
+    }, HIDE_DELAY);
+  }
+
+  function bindFullscreenAutoHide() {
+    const shell = document.querySelector(".player-shell");
+    if (!shell) return;
+
+    // 鼠标/触摸移动 → 显示
+    const wake = () => showControls();
+    shell.addEventListener("mousemove", wake, { passive: true });
+    shell.addEventListener("touchstart", wake, { passive: true });
+    shell.addEventListener("pointerdown", wake, { passive: true });
+    shell.addEventListener("keydown", wake);
+
+    // 进入/退出全屏
+    const onFsChange = () => {
+      shell.classList.remove("controls-hidden");
+      clearTimeout(hideTimer);
+      if (isFullscreen()) showControls();
+    };
+    document.addEventListener("fullscreenchange", onFsChange);
+    document.addEventListener("webkitfullscreenchange", onFsChange);
+
+    // 播放中重新计时；暂停时立刻显示
+    video.addEventListener("play", () => showControls());
+    video.addEventListener("pause", () => {
+      clearTimeout(hideTimer);
+      shell.classList.remove("controls-hidden");
+    });
+    // 播放结束也显示
+    video.addEventListener("ended", () => {
+      clearTimeout(hideTimer);
+      shell.classList.remove("controls-hidden");
+    });
   }
 
   /* ── 事件绑定 ─────────────────────────────────────────────────────── */
@@ -563,16 +628,50 @@
     // 快捷键
     document.addEventListener("keydown", (e) => {
       if (["INPUT", "TEXTAREA"].includes(document.activeElement.tagName)) return;
+      // 长按 → 方向键连发，用 repeat 抑制单次快进，交给长按逻辑
       switch (e.key) {
-        case " ": case "k": e.preventDefault(); togglePlay(); break;
-        case "ArrowLeft":  e.preventDefault(); seekBy(-10); break;
-        case "ArrowRight": e.preventDefault(); seekBy(+10); break;
-        case "ArrowUp":    e.preventDefault(); video.volume = Math.min(1, video.volume + 0.1); break;
-        case "ArrowDown":  e.preventDefault(); video.volume = Math.max(0, video.volume - 0.1); break;
-        case "f": case "F": toggleFull(); break;
-        case "m": case "M": $("#bMute").click(); break;
-        case "n": case "N": gotoEp(+1); break;
-        case "?": $("#kbdHint").classList.toggle("show"); break;
+        case " ": case "k": e.preventDefault(); if (!e.repeat) togglePlay(); break;
+        case "ArrowLeft":
+          e.preventDefault();
+          if (!e.repeat) { state.holdL = true; seekBy(-10); }
+          break;
+        case "ArrowRight":
+          e.preventDefault();
+          if (!e.repeat) {
+            state.holdR = true;
+            state.prevRate = video.playbackRate;
+            video.playbackRate = 3;        // 长按右箭头 3 倍速
+            seekBy(+10);
+          }
+          break;
+        case "ArrowUp":
+          e.preventDefault();
+          if (!e.repeat) setVolume(video.volume + 0.1);
+          break;
+        case "ArrowDown":
+          e.preventDefault();
+          if (!e.repeat) setVolume(video.volume - 0.1);
+          break;
+        case "f": case "F": if (!e.repeat) toggleFull(); break;
+        case "m": case "M": if (!e.repeat) $("#bMute").click(); break;
+        case "n": case "N": if (!e.repeat) gotoEp(+1); break;
+        case "?": if (!e.repeat) $("#kbdHint").classList.toggle("show"); break;
+      }
+    });
+
+    // 松开方向键 → 恢复原速
+    document.addEventListener("keyup", (e) => {
+      if (e.key === "ArrowRight" && state.holdR) {
+        state.holdR = false;
+        video.playbackRate = state.prevRate ?? 1;
+      }
+      if (e.key === "ArrowLeft") state.holdL = false;
+    });
+    // 失焦时也恢复，避免卡在 3 倍速
+    window.addEventListener("blur", () => {
+      if (state.holdR) {
+        state.holdR = false;
+        video.playbackRate = state.prevRate ?? 1;
       }
     });
     // 首次提示快捷键（仅键盘设备）
@@ -659,6 +758,7 @@
     paintRelated();
     bind();
     bindSeek();
+    bindFullscreenAutoHide();
     applySubStyle();
     bindSubDrag();
 

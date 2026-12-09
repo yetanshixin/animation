@@ -531,7 +531,46 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .player-shell { border-radius: var(--r-lg); overflow: hidden; margin-top: 16px; border: 1px solid var(--line); }
 }
 .video-box { position: relative; background: #000; aspect-ratio: 16 / 9; width: 100%; }
-.video-box video { width: 100%; height: 100%; display: block; background: #000; }
+.video-box video { width: 100%; height: 100%; display: block; background: #000; object-fit: contain; }
+
+/* ── 全屏：视频铺满，控件条浮层 + 自动隐藏 ───────────────────────── */
+.player-shell:fullscreen,
+.player-shell:-webkit-full-screen {
+  display: flex; flex-direction: column;
+  width: 100vw; height: 100vh;
+  margin: 0; border: 0; border-radius: 0;
+}
+.player-shell:fullscreen .video-box,
+.player-shell:-webkit-full-screen .video-box {
+  flex: 1 1 auto;
+  height: 100%;
+  aspect-ratio: auto;      /* 取消 16:9 约束，交给屏幕尺寸 */
+}
+.player-shell:fullscreen .ctrlbar,
+.player-shell:-webkit-full-screen .ctrlbar {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  z-index: 30;
+  margin: 0;
+  padding: 16px clamp(14px, 3vw, 36px) calc(16px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(to top,
+    rgba(0, 0, 0, .88) 0%,
+    rgba(0, 0, 0, .55) 55%,
+    rgba(0, 0, 0, 0) 100%);
+  transition: opacity .25s ease, transform .25s ease;
+}
+/* 隐藏态：淡出 + 禁用交互 */
+.player-shell.controls-hidden { cursor: none; }
+.player-shell.controls-hidden .ctrlbar {
+  opacity: 0;
+  transform: translateY(10px);
+  pointer-events: none;
+}
+/* 全屏时字幕设置面板上移，避免压住控件条 */
+.player-shell:fullscreen .sub-panel,
+.player-shell:-webkit-full-screen .sub-panel { bottom: 110px; }
+/* 全屏且控件隐藏时，字幕层可下移到底部更自然 */
+.player-shell.controls-hidden .sub-line { transition: bottom .25s ease; }
+
 
 /* 字幕样式（WebVTT 渲染）*/
 .video-box video::cue {
