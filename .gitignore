@@ -28,3 +28,6 @@ __pycache__/
 *.pyc
 _hero_test/
 _transcode_hero.log
+_transcode_aya.log
+_up_aya.log
+_up_hero.log

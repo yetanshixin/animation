@@ -2,7 +2,7 @@
  * 封面按约定自动读取：assets/cover/the-borrower-arrietty-2010.jpg（没有就回退占位图）*/
 registerAnime({
   "id": "the-borrower-arrietty-2010",
-  "title": "借物少女艾莉緹",
+  "title": "借物少女艾莉缇",
   "titleRomaji": "The Borrower Arrietty",
   "year": 2010,
   "genres": ["奇幻", "日常", "冒险"],
@@ -15,5 +15,5 @@ registerAnime({
     "file": "the-borrower-arrietty-2010.mp4"
   },
   "episodeCount": 1,
-  "episodeTitles": { "1": "借物少女艾莉緹" }
+  "episodeTitles": { "1": "借物少女艾莉缇" }
 });

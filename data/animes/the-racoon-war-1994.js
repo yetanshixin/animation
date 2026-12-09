@@ -2,7 +2,7 @@
  * 封面按约定自动读取：assets/cover/the-racoon-war-1994.jpg（没有就回退占位图）*/
 registerAnime({
   "id": "the-racoon-war-1994",
-  "title": "平成狸合戰",
+  "title": "平成狸合战",
   "titleRomaji": "The Racoon War",
   "year": 1994,
   "genres": ["喜剧", "奇幻", "日常"],
@@ -15,5 +15,5 @@ registerAnime({
     "file": "the-racoon-war-1994.mp4"
   },
   "episodeCount": 1,
-  "episodeTitles": { "1": "平成狸合戰" }
+  "episodeTitles": { "1": "平成狸合战" }
 });

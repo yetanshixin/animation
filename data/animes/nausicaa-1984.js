@@ -2,7 +2,7 @@
  * 封面按约定自动读取：assets/cover/nausicaa-1984.jpg（没有就回退占位图）*/
 registerAnime({
   "id": "nausicaa-1984",
-  "title": "風之谷",
+  "title": "风之谷",
   "titleRomaji": "Nausicaä of the Valley of the Wind",
   "year": 1984,
   "genres": ["奇幻", "冒险", "科幻"],
@@ -15,5 +15,5 @@ registerAnime({
     "file": "nausicaa-1984.mp4"
   },
   "episodeCount": 1,
-  "episodeTitles": { "1": "風之谷" }
+  "episodeTitles": { "1": "风之谷" }
 });

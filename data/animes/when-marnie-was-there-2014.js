@@ -2,7 +2,7 @@
  * 封面按约定自动读取：assets/cover/when-marnie-was-there-2014.jpg（没有就回退占位图）*/
 registerAnime({
   "id": "when-marnie-was-there-2014",
-  "title": "回憶中的瑪妮",
+  "title": "回忆中的玛妮",
   "titleRomaji": "When Marnie Was There",
   "year": 2014,
   "genres": ["剧情", "悬疑", "青春"],
@@ -15,5 +15,5 @@ registerAnime({
     "file": "when-marnie-was-there-2014.mp4"
   },
   "episodeCount": 1,
-  "episodeTitles": { "1": "回憶中的瑪妮" }
+  "episodeTitles": { "1": "回忆中的玛妮" }
 });

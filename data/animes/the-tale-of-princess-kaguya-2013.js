@@ -2,7 +2,7 @@
  * 封面按约定自动读取：assets/cover/the-tale-of-princess-kaguya-2013.jpg（没有就回退占位图）*/
 registerAnime({
   "id": "the-tale-of-princess-kaguya-2013",
-  "title": "輝耀姬物語",
+  "title": "辉耀姬物语",
   "titleRomaji": "The Tale of Princess Kaguya",
   "year": 2013,
   "genres": ["奇幻", "剧情", "历史"],
@@ -15,5 +15,5 @@ registerAnime({
     "file": "the-tale-of-princess-kaguya-2013.mp4"
   },
   "episodeCount": 1,
-  "episodeTitles": { "1": "輝耀姬物語" }
+  "episodeTitles": { "1": "辉耀姬物语" }
 });

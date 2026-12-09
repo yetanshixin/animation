@@ -2,7 +2,7 @@
  * 封面按约定自动读取：assets/cover/only-yesterday-1991.jpg（没有就回退占位图）*/
 registerAnime({
   "id": "only-yesterday-1991",
-  "title": "兒時的點點滴滴",
+  "title": "儿时的点点滴滴",
   "titleRomaji": "Only Yesterday",
   "year": 1991,
   "genres": ["日常", "剧情", "青春"],
@@ -15,5 +15,5 @@ registerAnime({
     "file": "only-yesterday-1991.mp4"
   },
   "episodeCount": 1,
-  "episodeTitles": { "1": "兒時的點點滴滴" }
+  "episodeTitles": { "1": "儿时的点点滴滴" }
 });

@@ -105,7 +105,7 @@
     key: "animehub:substyle:v1",
     def: {
       size: 24, color: "#ffffff", stroke: "#000000", strokeW: 2,
-      opacity: 1, bgOpacity: 0.55, y: 8, font: "",
+      opacity: 1, bgOpacity: 0, y: 8, font: "",
     },
     data: null,
     read() {

@@ -2,7 +2,7 @@
  * 封面按约定自动读取：assets/cover/the-red-turtle-2016.jpg（没有就回退占位图）*/
 registerAnime({
   "id": "the-red-turtle-2016",
-  "title": "紅烏龜",
+  "title": "红乌龟",
   "titleRomaji": "The Red Turtle",
   "year": 2016,
   "genres": ["奇幻", "剧情", "默剧"],
@@ -15,5 +15,5 @@ registerAnime({
     "file": "the-red-turtle-2016.mp4"
   },
   "episodeCount": 1,
-  "episodeTitles": { "1": "紅烏龜" }
+  "episodeTitles": { "1": "红乌龟" }
 });

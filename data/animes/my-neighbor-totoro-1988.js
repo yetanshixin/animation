@@ -2,7 +2,7 @@
  * 封面按约定自动读取：assets/cover/my-neighbor-totoro-1988.jpg（没有就回退占位图）*/
 registerAnime({
   "id": "my-neighbor-totoro-1988",
-  "title": "龍貓",
+  "title": "龙猫",
   "titleRomaji": "My Neighbor Totoro",
   "year": 1988,
   "genres": ["奇幻", "日常", "家庭"],
@@ -15,5 +15,5 @@ registerAnime({
     "file": "my-neighbor-totoro-1988.mp4"
   },
   "episodeCount": 1,
-  "episodeTitles": { "1": "龍貓" }
+  "episodeTitles": { "1": "龙猫" }
 });

@@ -2,7 +2,7 @@
  * 封面按约定自动读取：assets/cover/spirited-away-2001.jpg（没有就回退占位图）*/
 registerAnime({
   "id": "spirited-away-2001",
-  "title": "神隱少女",
+  "title": "神隐少女",
   "titleRomaji": "Spirited Away",
   "year": 2001,
   "genres": ["奇幻", "冒险", "成长"],
@@ -15,5 +15,5 @@ registerAnime({
     "file": "spirited-away-2001.mp4"
   },
   "episodeCount": 1,
-  "episodeTitles": { "1": "神隱少女" }
+  "episodeTitles": { "1": "神隐少女" }
 });

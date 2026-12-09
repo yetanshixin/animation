@@ -6,6 +6,7 @@
  * ==========================================================================*/
 
 window.__ANIME_FILES__ = [
+  "aya-and-the-witch-2021.js",
   "esper-mami.js",
   "from-up-on-poppy-hill-2011.js",
   "ghiblies-episode-2-2002.js",
@@ -37,6 +38,7 @@ window.__ANIME_FILES__ = [
   "when-marnie-was-there-2014.js",
   "whisper-of-the-heart-1995.js",
 ];
+
 
 /* 注册函数：每个动漫文件里调用 registerAnime({...}) */
 window.__ANIMES__ = window.__ANIMES__ || [];

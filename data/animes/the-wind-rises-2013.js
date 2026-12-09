@@ -2,7 +2,7 @@
  * 封面按约定自动读取：assets/cover/the-wind-rises-2013.jpg（没有就回退占位图）*/
 registerAnime({
   "id": "the-wind-rises-2013",
-  "title": "風起",
+  "title": "风起",
   "titleRomaji": "The Wind Rises",
   "year": 2013,
   "genres": ["剧情", "历史", "传记"],
@@ -15,5 +15,5 @@ registerAnime({
     "file": "the-wind-rises-2013.mp4"
   },
   "episodeCount": 1,
-  "episodeTitles": { "1": "風起" }
+  "episodeTitles": { "1": "风起" }
 });

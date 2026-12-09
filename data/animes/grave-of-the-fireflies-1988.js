@@ -2,7 +2,7 @@
  * 封面按约定自动读取：assets/cover/grave-of-the-fireflies-1988.jpg（没有就回退占位图）*/
 registerAnime({
   "id": "grave-of-the-fireflies-1988",
-  "title": "螢火蟲之墓",
+  "title": "萤火虫之墓",
   "titleRomaji": "Grave of the Fireflies",
   "year": 1988,
   "genres": ["剧情", "战争", "历史"],
@@ -15,5 +15,5 @@ registerAnime({
     "file": "grave-of-the-fireflies-1988.mp4"
   },
   "episodeCount": 1,
-  "episodeTitles": { "1": "螢火蟲之墓" }
+  "episodeTitles": { "1": "萤火虫之墓" }
 });

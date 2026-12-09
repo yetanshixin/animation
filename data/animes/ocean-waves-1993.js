@@ -2,7 +2,7 @@
  * 封面按约定自动读取：assets/cover/ocean-waves-1993.jpg（没有就回退占位图）*/
 registerAnime({
   "id": "ocean-waves-1993",
-  "title": "海潮之聲",
+  "title": "海潮之声",
   "titleRomaji": "Ocean Waves",
   "year": 1993,
   "genres": ["青春", "剧情", "校园"],
@@ -15,5 +15,5 @@ registerAnime({
     "file": "ocean-waves-1993.mp4"
   },
   "episodeCount": 1,
-  "episodeTitles": { "1": "海潮之聲" }
+  "episodeTitles": { "1": "海潮之声" }
 });

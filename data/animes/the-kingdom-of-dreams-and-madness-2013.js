@@ -2,7 +2,7 @@
  * 封面按约定自动读取：assets/cover/the-kingdom-of-dreams-and-madness-2013.jpg（没有就回退占位图）*/
 registerAnime({
   "id": "the-kingdom-of-dreams-and-madness-2013",
-  "title": "夢與瘋狂的王國",
+  "title": "梦与疯狂的王国",
   "titleRomaji": "The Kingdom of Dreams and Madness",
   "year": 2013,
   "genres": ["纪录", "传记"],
@@ -15,5 +15,5 @@ registerAnime({
     "file": "the-kingdom-of-dreams-and-madness-2013.mp4"
   },
   "episodeCount": 1,
-  "episodeTitles": { "1": "夢與瘋狂的王國" }
+  "episodeTitles": { "1": "梦与疯狂的王国" }
 });

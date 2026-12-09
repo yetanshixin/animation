@@ -2,7 +2,7 @@
  * 封面按约定自动读取：assets/cover/the-cat-returns-2002.jpg（没有就回退占位图）*/
 registerAnime({
   "id": "the-cat-returns-2002",
-  "title": "貓的報恩",
+  "title": "猫的报恩",
   "titleRomaji": "The Cat Returns",
   "year": 2002,
   "genres": ["奇幻", "日常", "冒险"],
@@ -15,5 +15,5 @@ registerAnime({
     "file": "the-cat-returns-2002.mp4"
   },
   "episodeCount": 1,
-  "episodeTitles": { "1": "貓的報恩" }
+  "episodeTitles": { "1": "猫的报恩" }
 });

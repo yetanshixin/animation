@@ -2,7 +2,7 @@
  * 封面按约定自动读取：assets/cover/howls-moving-castle-2004.jpg（没有就回退占位图）*/
 registerAnime({
   "id": "howls-moving-castle-2004",
-  "title": "霍爾的移動城堡",
+  "title": "霍尔的移动城堡",
   "titleRomaji": "Howl's Moving Castle",
   "year": 2004,
   "genres": ["奇幻", "冒险", "恋爱"],
@@ -15,5 +15,5 @@ registerAnime({
     "file": "howls-moving-castle-2004.mp4"
   },
   "episodeCount": 1,
-  "episodeTitles": { "1": "霍爾的移動城堡" }
+  "episodeTitles": { "1": "霍尔的移动城堡" }
 });

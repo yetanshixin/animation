@@ -2,7 +2,7 @@
  * 封面按约定自动读取：assets/cover/hisaishi-in-budoukan-2008.jpg（没有就回退占位图）*/
 registerAnime({
   "id": "hisaishi-in-budoukan-2008",
-  "title": "久石讓 in 武道館",
+  "title": "久石让 in 武道馆",
   "titleRomaji": "Hisaishi Joe in Budoukan",
   "year": 2008,
   "genres": ["音乐", "纪录"],
@@ -15,5 +15,5 @@ registerAnime({
     "file": "hisaishi-in-budoukan-2008.mp4"
   },
   "episodeCount": 1,
-  "episodeTitles": { "1": "久石讓 in 武道館" }
+  "episodeTitles": { "1": "久石让 in 武道馆" }
 });

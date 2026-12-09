@@ -2,7 +2,7 @@
  * 封面按约定自动读取：assets/cover/lupin-the-castle-of-cagliostro-1979.jpg（没有就回退占位图）*/
 registerAnime({
   "id": "lupin-the-castle-of-cagliostro-1979",
-  "title": "魯邦三世卡里奧斯特羅之城",
+  "title": "鲁邦三世卡里奥斯特罗之城",
   "titleRomaji": "Lupin III: The Castle of Cagliostro",
   "year": 1979,
   "genres": ["冒险", "喜剧", "动作"],
@@ -15,5 +15,5 @@ registerAnime({
     "file": "lupin-the-castle-of-cagliostro-1979.mp4"
   },
   "episodeCount": 1,
-  "episodeTitles": { "1": "魯邦三世卡里奧斯特羅之城" }
+  "episodeTitles": { "1": "鲁邦三世卡里奥斯特罗之城" }
 });
