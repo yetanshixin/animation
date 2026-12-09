@@ -656,6 +656,81 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .sub-gear { padding: 0 8px !important; }
 .sub-gear svg { width: 17px; height: 17px; }
 
+/* ── 音量悬浮窗 ───────────────────────────────────────────────────── */
+.vol-wrap { position: relative; display: inline-flex; }
+.vol-pop {
+  position: absolute; bottom: calc(100% + 10px); left: 50%;
+  transform: translateX(-50%);
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(18, 18, 24, .97);
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, .55);
+  z-index: 25;
+  width: 148px;
+}
+.vol-pop input[type=range] {
+  flex: 1; min-width: 0; height: 20px;
+  -webkit-appearance: none; appearance: none;
+  background: transparent; margin: 0;
+}
+.vol-pop input[type=range]::-webkit-slider-runnable-track {
+  height: 5px; border-radius: 99px; background: rgba(255,255,255,.18);
+}
+.vol-pop input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 13px; height: 13px; margin-top: -4px;
+  border-radius: 50%; background: #fff; cursor: pointer;
+}
+.vol-pop input[type=range]::-moz-range-track { height: 5px; border-radius: 99px; background: rgba(255,255,255,.18); }
+.vol-pop input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: 0; border-radius: 50%; background: #fff; }
+.vol-val { flex: 0 0 26px; text-align: right; font-size: 12px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+
+/* ── 倍速选择窗 ───────────────────────────────────────────────────── */
+.speed-wrap { position: relative; display: inline-flex; }
+.speed-pop {
+  position: absolute; bottom: calc(100% + 10px); left: 50%;
+  transform: translateX(-50%);
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 6px;
+  border-radius: 12px;
+  background: rgba(18, 18, 24, .97);
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, .55);
+  z-index: 25;
+  min-width: 92px;
+}
+.speed-pop button {
+  padding: 7px 14px; border-radius: 8px;
+  background: none; border: 0; color: var(--text-dim);
+  font-size: 13px; font-weight: 600; text-align: center;
+  cursor: pointer; white-space: nowrap;
+}
+.speed-pop button:hover { background: rgba(255,255,255,.08); color: var(--text); }
+.speed-pop button.on { background: rgba(124,92,255,.22); color: #fff; }
+
+/* ── 操作提示 OSD ─────────────────────────────────────────────────── */
+.osd {
+  position: absolute; left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
+  padding: 14px 24px;
+  border-radius: 14px;
+  background: rgba(0, 0, 0, .72);
+  color: #fff;
+  font-size: clamp(16px, 2.2vw, 22px);
+  font-weight: 700;
+  letter-spacing: .5px;
+  z-index: 40;
+  pointer-events: none;
+  backdrop-filter: blur(6px);
+  display: flex; align-items: center; gap: 10px;
+  white-space: nowrap;
+}
+.osd svg { width: 1.15em; height: 1.15em; display: block; flex: none; }
+.osd.show { animation: osdIn .18s ease; }
+@keyframes osdIn { from { opacity: 0; transform: translate(-50%, -50%) scale(.94); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+
 /* 播放器自绘遮罩（仅用于加载 / 出错 / 大播放键） */
 .overlay {
   position: absolute; inset: 0; z-index: 5;
