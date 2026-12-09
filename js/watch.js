@@ -250,7 +250,20 @@
     if (!p) return;
     const show = force ?? p.hidden;
     p.hidden = !show;
-    if (show) paintSubPanel();
+    if (show) { paintSubPanel(); positionSubPanel(); }
+  }
+
+  /** 面板紧贴控制栏上方（全屏/非全屏都按实际位置算） */
+  function positionSubPanel() {
+    const p = $("#subPanel");
+    const box = document.querySelector(".video-box");
+    const bar = document.querySelector(".ctrlbar");
+    if (!p || !box || !bar) return;
+    const boxRect = box.getBoundingClientRect();
+    const barRect = bar.getBoundingClientRect();
+    // 控制栏顶部相对 video-box 底部的高度，再加 8px 间距
+    const gap = Math.max(8, Math.round(boxRect.bottom - barRect.top + 8));
+    p.style.bottom = `${gap}px`;
   }
 
   function paintSubPanel() {
@@ -285,9 +298,17 @@
     const bind = (id, vid, fn, fmt) => {
       const el = $("#" + id);
       if (!el) return;
+      // 初始化填充比例
+      const setFill = () => {
+        const min = Number(el.min) || 0, max = Number(el.max) || 100;
+        const pct = ((Number(el.value) - min) / (max - min)) * 100;
+        el.style.setProperty("--fill-pct", pct + "%");
+      };
+      setFill();
       el.addEventListener("input", () => {
         const v = Number(el.value);
         fn(v);
+        setFill();
         const out = $("#" + vid);
         if (out) out.textContent = fmt ? fmt(v) : v;
       });
@@ -570,6 +591,8 @@
       clearTimeout(hideTimer);
       syncFullIcon();
       if (isFullscreen()) showControls();
+      const p = $("#subPanel");
+      if (p && !p.hidden) positionSubPanel();
     };
     document.addEventListener("fullscreenchange", onFsChange);
     document.addEventListener("webkitfullscreenchange", onFsChange);

@@ -638,7 +638,28 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* 设置面板里的滑块行 */
 .sub-row { display: flex; align-items: center; gap: 10px; margin: 10px 0; font-size: 13px; }
 .sub-row > label { flex: 0 0 74px; color: var(--text-dim); }
-.sub-row > input[type=range] { flex: 1; min-width: 0; }
+.sub-row > input[type=range] {
+  flex: 1; min-width: 0; height: 20px;
+  -webkit-appearance: none; appearance: none;
+  background: transparent; margin: 0;
+  --fill-pct: 0%;
+}
+/* 与音量条统一：白点左侧蓝紫渐变，右侧灰 */
+.sub-row > input[type=range]::-webkit-slider-runnable-track {
+  height: 5px; border-radius: 99px;
+  background: linear-gradient(to right,
+    #7c5cff 0%, #22d3ee var(--fill-pct),
+    rgba(255,255,255,.18) var(--fill-pct), rgba(255,255,255,.18) 100%);
+}
+.sub-row > input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 13px; height: 13px; margin-top: -4px;
+  border-radius: 50%; background: #fff; cursor: pointer;
+  position: relative; z-index: 2;
+}
+.sub-row > input[type=range]::-moz-range-track { height: 5px; border-radius: 99px; background: rgba(255,255,255,.18); }
+.sub-row > input[type=range]::-moz-range-progress { height: 5px; border-radius: 99px; background: linear-gradient(to right, #7c5cff, #22d3ee); }
+.sub-row > input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: 0; border-radius: 50%; background: #fff; }
 .sub-row > input[type=color] {
   width: 42px; height: 30px; padding: 0; border: 1px solid var(--line);
   border-radius: 8px; background: var(--panel); cursor: pointer;
