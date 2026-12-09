@@ -464,12 +464,15 @@
     video.currentTime = Math.max(0, Math.min(video.duration, video.currentTime + sec));
   }
 
-  /** 设音量并同步静音按钮图标 */
+  /** 设音量并同步图标 + OSD 提示 */
   function setVolume(v) {
     video.volume = Math.max(0, Math.min(1, v));
     if (video.volume > 0 && video.muted) video.muted = false;
-    $("#bMute").innerHTML = (video.muted || video.volume === 0) ? ICON.mute : ICON.vol;
-    $("#bMute").setAttribute("aria-pressed", String(video.muted || video.volume === 0));
+    syncMuteIcon();
+    updateVolPop();
+    const pct = Math.round(video.volume * 100);
+    const ico = video.volume === 0 ? ICON.mute : ICON.vol;
+    showOsd(`${ico}<span>音量 ${pct}%</span>`);
   }
 
   function setPlayIcon() {
@@ -491,11 +494,21 @@
   /* ── 全屏 ─────────────────────────────────────────────────────────── */
   function toggleFull() {
     const shell = document.querySelector(".player-shell");
-    if (!document.fullscreenElement) {
+    if (!isFullscreen()) {
       (shell.requestFullscreen || shell.webkitRequestFullscreen || (() => {})).call(shell);
     } else {
       (document.exitFullscreen || document.webkitExitFullscreen || (() => {})).call(document);
     }
+  }
+
+  /** 全屏按钮图标随状态切换 */
+  function syncFullIcon() {
+    const btn = $("#bFull");
+    if (!btn) return;
+    const fs = isFullscreen();
+    btn.innerHTML = fs ? ICON.exitFull : ICON.full;
+    btn.title = fs ? "退出全屏" : "全屏";
+    btn.setAttribute("aria-label", fs ? "退出全屏" : "全屏");
   }
 
   /* ── 全屏控件自动隐藏 ─────────────────────────────────────────────── */
@@ -541,6 +554,7 @@
     const onFsChange = () => {
       shell.classList.remove("controls-hidden");
       clearTimeout(hideTimer);
+      syncFullIcon();
       if (isFullscreen()) showControls();
     };
     document.addEventListener("fullscreenchange", onFsChange);
@@ -551,6 +565,119 @@
     video.addEventListener("pause", () => showControls());
     // 播放结束也显示
     video.addEventListener("ended", () => showControls());
+  }
+
+  /* ── 音量悬浮窗 ───────────────────────────────────────────────────── */
+  let volTimer = 0;
+
+  function syncMuteIcon() {
+    const off = video.muted || video.volume === 0;
+    $("#bMute").innerHTML = off ? ICON.mute : ICON.vol;
+    $("#bMute").setAttribute("aria-pressed", String(off));
+  }
+
+  function updateVolPop() {
+    const r = $("#volRange");
+    if (!r) return;
+    const v = Math.round((video.muted ? 0 : video.volume) * 100);
+    r.value = String(v);
+    $("#volVal").textContent = String(v);
+  }
+
+  function openVolPop() {
+    const pop = $("#volPop");
+    if (!pop) return;
+    updateVolPop();
+    pop.hidden = false;
+  }
+
+  function closeVolPop(delay = 0) {
+    clearTimeout(volTimer);
+    if (delay <= 0) { const p = $("#volPop"); if (p) p.hidden = true; return; }
+    volTimer = setTimeout(() => { const p = $("#volPop"); if (p) p.hidden = true; }, delay);
+  }
+
+  function bindVolPop() {
+    const wrap = $("#volWrap");
+    const pop = $("#volPop");
+    const range = $("#volRange");
+    if (!wrap || !pop) return;
+
+    // 悬停显示，移出后延迟关闭（留出移动到弹窗的时间）
+    wrap.addEventListener("mouseenter", openVolPop);
+    wrap.addEventListener("mouseleave", () => closeVolPop(320));
+    pop.addEventListener("mouseenter", () => clearTimeout(volTimer));
+    pop.addEventListener("mouseleave", () => closeVolPop(220));
+
+    // 触摸设备：点击图标切换弹窗
+    $("#bMute").addEventListener("touchstart", (e) => {
+      e.preventDefault();
+      pop.hidden ? openVolPop() : closeVolPop();
+    }, { passive: false });
+
+    range.addEventListener("input", () => {
+      const v = Number(range.value) / 100;
+      video.volume = v;
+      if (v > 0 && video.muted) video.muted = false;
+      $("#volVal").textContent = range.value;
+      syncMuteIcon();
+    });
+
+    video.addEventListener("volumechange", () => {
+      syncMuteIcon();
+      if (!pop.hidden) updateVolPop();
+    });
+  }
+
+  /* ── 倍速选择窗 ───────────────────────────────────────────────────── */
+  function toggleSpeedPop(force) {
+    const pop = $("#speedPop");
+    if (!pop) return;
+    const show = force ?? pop.hidden;
+    if (show) paintSpeedPop();
+    pop.hidden = !show;
+  }
+
+  function paintSpeedPop() {
+    const pop = $("#speedPop");
+    const cur = video.playbackRate;
+    pop.innerHTML = state.speeds.map((s) => {
+      const label = s === 1 ? "1.0x（正常）" : `${s}x`;
+      return `<button type="button" data-s="${s}" class="${Math.abs(s - cur) < 0.01 ? "on" : ""}">${label}</button>`;
+    }).join("");
+    pop.onclick = (e) => {
+      const btn = e.target.closest("button[data-s]");
+      if (!btn) return;
+      const s = Number(btn.dataset.s);
+      video.playbackRate = s;
+      state.speedIdx = state.speeds.indexOf(s);
+      $("#bSpeed").querySelector("span").textContent = s === 1 ? "1.0x" : `${s}x`;
+      pop.hidden = true;
+      showOsd(`${ICON.speed}<span>${s === 1 ? "正常速度" : s + " 倍速"}</span>`);
+      showControls();
+    };
+  }
+
+  function bindSpeedPop() {
+    // 点别处关闭
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest("#speedWrap")) toggleSpeedPop(false);
+      if (!e.target.closest("#volWrap")) closeVolPop();
+    });
+  }
+
+  /* ── 操作提示 OSD ─────────────────────────────────────────────────── */
+  let osdTimer = 0;
+  function showOsd(html, ms = 900) {
+    const osd = $("#osd");
+    if (!osd) return;
+    osd.innerHTML = html;
+    osd.hidden = false;
+    osd.classList.remove("show");
+    void osd.offsetWidth;            // 重置动画
+    osd.classList.add("show");
+    clearTimeout(osdTimer);
+    osdTimer = setTimeout(() => { osd.hidden = true; osd.classList.remove("show"); }, ms);
   }
 
   /* ── 事件绑定 ─────────────────────────────────────────────────────── */
@@ -567,16 +694,13 @@
 
     $("#bMute").onclick = () => {
       video.muted = !video.muted;
-      $("#bMute").innerHTML = video.muted ? ICON.mute : ICON.vol;
-      $("#bMute").setAttribute("aria-pressed", String(video.muted));
+      syncMuteIcon();
+      updateVolPop();
     };
 
-    $("#bSpeed").onclick = () => {
-      state.speedIdx = (state.speedIdx + 1) % state.speeds.length;
-      const s = state.speeds[state.speedIdx];
-      video.playbackRate = s;
-      $("#bSpeed").querySelector("span").textContent = s.toFixed(2).replace(/0$/, "") + "x";
-    };
+    bindVolPop();
+    bindSpeedPop();
+    $("#bSpeed").onclick = (e) => { e.stopPropagation(); toggleSpeedPop(); };
 
     // 视频事件
     video.addEventListener("play",  () => { hideOverlay(); setPlayIcon(); });
@@ -631,7 +755,7 @@
         case " ": case "k": e.preventDefault(); if (!e.repeat) togglePlay(); break;
         case "ArrowLeft":
           e.preventDefault();
-          if (!e.repeat) { state.holdL = true; seekBy(-10); }
+          if (!e.repeat) { state.holdL = true; seekBy(-10); showOsd(`${ICON.back10}<span>快退 10 秒</span>`); }
           break;
         case "ArrowRight":
           e.preventDefault();
@@ -640,6 +764,7 @@
             state.prevRate = video.playbackRate;
             video.playbackRate = 3;        // 长按右箭头 3 倍速
             seekBy(+10);
+            showOsd(`${ICON.fwd10}<span>快进 10 秒</span>`, 600);
           }
           break;
         case "ArrowUp":
@@ -759,6 +884,9 @@
     bindFullscreenAutoHide();
     applySubStyle();
     bindSubDrag();
+    syncFullIcon();
+    syncMuteIcon();
+    updateVolPop();
 
     // 先拿字幕清单再载入，保证首帧就有字幕
     Subs.load().finally(() => loadEpisode(startEp, { resume: true }));
