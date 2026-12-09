@@ -559,11 +559,21 @@ button { font: inherit; color: inherit; cursor: pointer; }
   transition: opacity .25s ease, transform .25s ease;
 }
 /* 隐藏态：淡出 + 禁用交互 */
+/* 隐藏态：淡出 + 禁用交互（含音量/倍速弹窗与 OSD 提示） */
 .player-shell.controls-hidden { cursor: none; }
-.player-shell.controls-hidden .ctrlbar {
-  opacity: 0;
-  transform: translateY(10px);
-  pointer-events: none;
+.player-shell.controls-hidden .ctrlbar,
+.player-shell:fullscreen.controls-hidden .ctrlbar,
+.player-shell:-webkit-full-screen.controls-hidden .ctrlbar {
+  opacity: 0 !important;
+  transform: translateY(10px) !important;
+  pointer-events: none !important;
+}
+.player-shell.controls-hidden .vol-pop,
+.player-shell.controls-hidden .speed-pop,
+.player-shell.controls-hidden .sub-panel,
+.player-shell.controls-hidden .osd {
+  opacity: 0 !important;
+  pointer-events: none !important;
 }
 /* 全屏时字幕设置面板上移，避免压住控件条 */
 .player-shell:fullscreen .sub-panel,

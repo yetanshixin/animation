@@ -629,6 +629,26 @@
     });
   }
 
+  /* ── 鼠标滚轮调音量（每次 5%）───────────────────────────────────── */
+  function bindWheelVolume() {
+    const box = $(".video-box");
+    if (!box) return;
+    let wheelAcc = 0;
+    box.addEventListener("wheel", (e) => {
+      // 弹窗打开时不拦截，交给滑块
+      if (e.target.closest(".vol-pop")) return;
+      e.preventDefault();
+      // 方向：向上滚增大（deltaY < 0）
+      const dir = e.deltaY < 0 ? 1 : -1;
+      const cur = video.muted ? 0 : video.volume;
+      const next = Math.max(0, Math.min(1, cur + dir * 0.05));
+      setVolume(next);
+      openVolPop();
+      clearTimeout(volTimer);
+      volTimer = setTimeout(() => { const p = $("#volPop"); if (p) p.hidden = true; }, 1200);
+    }, { passive: false });
+  }
+
   /* ── 倍速选择窗 ───────────────────────────────────────────────────── */
   function toggleSpeedPop(force) {
     const pop = $("#speedPop");
@@ -671,6 +691,8 @@
   function showOsd(html, ms = 900) {
     const osd = $("#osd");
     if (!osd) return;
+    // 显示提示时顺便唤醒控件条并重置隐藏计时
+    showControls();
     osd.innerHTML = html;
     osd.hidden = false;
     osd.classList.remove("show");
@@ -699,6 +721,7 @@
     };
 
     bindVolPop();
+    bindWheelVolume();
     bindSpeedPop();
     $("#bSpeed").onclick = (e) => { e.stopPropagation(); toggleSpeedPop(); };
 
