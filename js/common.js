@@ -44,17 +44,19 @@ const AH = (() => {
   }
 
   /**
-   * 多源候选列表：按实测速度从高到低返回同一集的所有可播放地址。
+   * 多源候选列表：按实测可播放率从高到低返回同一集的所有地址。
    *
-   * 顺序按 测速.py 实测排名排列（关掉 VPN 在本地跑可重新校准）：
-   *   gh-proxy(最快) → 自建 pages.dev 代理 → Releases 原链 → ghfast → ghproxy.net(最慢)
-   * 若 site.js 配了 mirrors（如自建源）则排最前。
+   * 实测结论（浏览器 <video> 真实起播，各测 3 轮）：
+   *   gh-proxy.org  3/3 成功，约 3 秒起播  ← 最稳，排第一
+   *   gh-proxy.com  1/3 成功，时快时慢     ← 同服务不同入口，排第二
+   *   pages.dev / 原链 / ghfast / ghproxy.net / ghproxy.cc / gh.llkk.cc  均 0/3
    *
-   * 说明：浏览器无法对同一域名换 IP（证书只签 *.pages.dev），所以只能换"源"。
+   * 说明：浏览器无法对同一域名换 IP（证书只签 *.pages.dev），只能换"源"。
+   * 现在列表里只保留已验证能播的，避免用户切到死源。
    */
   const GH_PROXIES = [
-    "https://ghfast.top/",
-    "https://ghproxy.net/",
+    "https://gh-proxy.org/",
+    "https://gh-proxy.com/",
   ];
 
   function buildSources(release, ep) {
@@ -68,7 +70,7 @@ const AH = (() => {
 
     const out = [];
 
-    // 1) 自建 mirrors（site.js 里配，EdgeOne 等国内可达的源放这里，最优先）
+    // 1) 自建 mirrors（site.js 里配，国内可达的自建源最优先）
     const extra = window.SITE_CONFIG?.mirrors;
     if (Array.isArray(extra)) {
       extra.forEach((m) => {
@@ -79,24 +81,21 @@ const AH = (() => {
       });
     }
 
-    // 2) gh-proxy（实测最快）
-    out.push("https://gh-proxy.com/" + origin);
+    // 2) GitHub 反代：gh-proxy 的两个入口（实测仅这两个能播，多入口互备）
+    GH_PROXIES.forEach((p) => out.push(p + origin));
 
-    // 3) 自建 pages.dev 代理
+    // 3) 自建 pages.dev 代理（境内慢，作备用）
     const proxy = window.SITE_CONFIG?.proxy || window.LIBRARY?.site?.proxy;
     if (proxy) {
       const base = proxy.endsWith("/") ? proxy.slice(0, -1) : proxy;
       out.push(`${base}/${tag}/${file}`);
     }
 
-    // 4) Releases 原链
+    // 4) Releases 原链（浏览器常不认 octet-stream，最后兜底）
     if (release.base) {
       const b = release.base.endsWith("/") ? release.base : release.base + "/";
       out.push(b + file);
     }
-
-    // 5) 其余反代（较慢，靠后）
-    GH_PROXIES.forEach((p) => out.push(p + origin));
 
     return [...new Set(out)];
   }
