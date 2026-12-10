@@ -867,6 +867,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .overlay h3 { margin: 0 0 8px; font-size: 17px; }
 .overlay p { margin: 0 0 18px; color: var(--text-dim); font-size: 14px; max-width: 460px; }
+.load-spd {
+  color: var(--brand-2); font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  margin-left: 6px;
+}
 .overlay .err-ico {
   width: 56px; height: 56px; margin: 0 auto 16px;
   border-radius: 18px;
