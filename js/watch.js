@@ -94,28 +94,48 @@
     history.replaceState(null, "", `watch.html?id=${encodeURIComponent(a.id)}&ep=${ep}`);
   }
 
-  /* ── 多源自动切换 ───────────────────────────────────────────────────
+  /* ── 多源自动切换 + 并发竞速 + 手动选源 ──────────────────────────────
    * pages.dev 在国内被解析到洛杉矶机房（0~30 KB/s），GitHub 反代能跑 100~600 KB/s。
    *
-   * 切源判据不再用"固定秒数"，而是看"有没有真实下载进度"：
-   *   · 只要还在下载（progress 事件持续触发 / 缓冲在增长）就一直等，
-   *     避免长片中途加载、拖动进度时被误判成"卡死"而跳源；
-   *   · 只有"连续一段时间零进度"才换下一个源：
-   *       片头冷启动  START_GRACE 秒（较短，源死了早点换）；
-   *       正片中途/拖动  STALL_LIMIT 秒（较长，给大文件留足缓冲时间）。
-   *   · 成功播放的源记入 localStorage，下次优先用。
+   * 开播流程：
+   *   1. 并发竞速：同时探测所有源的「首包」速度（Range:0-255KB），
+   *      最快返回数据的源直接用它（有记忆源时仍优先试记忆源，但它若在
+   *      RACE_TIMEOUT 内没首包，立刻被更快的源取代）。
+   *   2. 播放中看「有没有真实下载进度」，只有连续零进度才换源：
+   *        片头 START_GRACE=12s，中途/拖动 STALL_LIMIT=25s。
+   *   3. 右下角浮标显示当前源与速度，点开可手动换源。
    */
   const SOURCE_KEY = "animehub:goodsource:v1";
-  const START_GRACE = 12000;   // 片头：连续 12 秒没有任何数据才换源
-  const STALL_LIMIT = 25000;   // 中途/拖动：连续 25 秒没有进度才换源
+  const START_GRACE = 12000;
+  const STALL_LIMIT = 25000;
+  const RACE_TIMEOUT = 4000;    // 竞速时单源最多等首包多久
+  const RACE_BYTES = 262144;    // 竞速探测读多少字节（256KB）
   let srcList = [];
   let srcIdx = 0;
   let srcSwitched = false;
-  let phase = "startup";        // startup → playing（播放过一次后进入 playing）
+  let phase = "startup";
   let lastProgressAt = Date.now();
   let monitorTimer = null;
+  let curLabel = "";            // 当前源短名
+  let speedTimer = null;        // 浮标刷新计时器
+  let manualPinned = false;     // 用户手动选过源 → 不再因"慢"自动切走
 
-  // 任何"有数据"的信号都调用它，重置计时
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  // 从 URL 里取出能让人看懂的源名
+  function sourceName(u) {
+    try {
+      const h = new URL(u).hostname;
+      if (h.includes("anime-proxy-pages")) return "自建代理";
+      if (h.includes("gh-proxy.com")) return "gh-proxy";
+      if (h.includes("ghproxy.net")) return "ghproxy.net";
+      if (h.includes("ghfast.top")) return "ghfast";
+      if (h.includes("github.com")) return "原链";
+      return h;
+    } catch { return "片源"; }
+  }
+
+  // 任何"有数据"的信号都调用它，重置卡死计时
   function markProgress() { lastProgressAt = Date.now(); }
 
   function rememberSource(url) {
@@ -128,16 +148,89 @@
     return [pref, ...list.filter((u) => u !== pref)];
   }
 
-  function startSources(list, ep) {
-    srcList = preferredFirst(list.filter(Boolean));
+  /** 探测单个源：读首个 chunk 的到达耗时，返回 {url, ms, kbps} 或 null */
+  async function probeSource(url, timeout = RACE_TIMEOUT) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeout);
+    const t0 = performance.now();
+    try {
+      const res = await fetch(url, {
+        headers: { Range: `bytes=0-${RACE_BYTES - 1}` },
+        signal: ctrl.signal,
+        cache: "no-store",
+      });
+      if (!res.ok && res.status !== 206) return null;
+      const reader = res.body.getReader();
+      let got = 0;
+      while (got < 65536) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        got += value.length;
+        if (got >= 65536) break;
+      }
+      try { reader.cancel(); } catch {}
+      const ms = performance.now() - t0;
+      if (got <= 0) return null;
+      return { url, ms, kbps: got / Math.max(ms, 1) };
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /** 竞速：返回排好序的可用源（最快的在前）；全部失败则原样返回 */
+  async function raceSources(list) {
+    const probes = await Promise.all(list.map((u) => probeSource(u)));
+    const ok = probes.filter(Boolean).sort((a, b) => a.kbps - b.kbps);
+    if (!ok.length) return { ranked: list.slice(), fastest: list[0] };
+    const ranked = ok.map((p) => p.url);
+    // 其余没测出的源接在后面兜底
+    list.forEach((u) => { if (!ranked.includes(u)) ranked.push(u); });
+    return { ranked, fastest: ranked[0], speeds: ok };
+  }
+
+  async function startSources(list, ep) {
+    const all = preferredFirst(list.filter(Boolean));
+    srcList = all;
     srcIdx = 0;
     srcSwitched = false;
+    manualPinned = false;       // 换集时重置手动选择
     phase = "startup";
-    if (!srcList.length) {
+    if (!all.length) {
       showError("没有可用的片源地址。", "片源缺失");
       return;
     }
-    attachSource(srcList[0]);
+    // 先播放记忆源/首选源，同时后台竞速；若竞速发现更快的再平滑切换
+    attachSource(all[0]);
+    if (all.length > 1) autoRace(all);
+  }
+
+  async function autoRace(all) {
+    let result;
+    try { result = await raceSources(all); } catch { return; }
+    if (!result.speeds || !result.speeds.length) return;
+    const fastest = result.fastest;
+    const current = srcList[srcIdx];
+    if (fastest === current) {
+      // 当前源就是最快的，只更新候选顺序
+      srcList = result.ranked;
+      srcIdx = 0;
+      return;
+    }
+    // 当前源还没开始出画面，且明显更慢 → 切到最快源
+    const curProbe = result.speeds.find((s) => s.url === current);
+    const fastProbe = result.speeds.find((s) => s.url === fastest);
+    const curSlow = !curProbe || (fastProbe && curProbe.kbps < fastProbe.kbps * 0.5);
+    if (video.readyState < 2 && curSlow) {
+      srcList = result.ranked;
+      srcIdx = 0;
+      console.info(`[race] ${sourceName(fastest)} 更快，切换`);
+      attachSource(fastest);
+    } else {
+      srcList = result.ranked;
+      srcIdx = Math.max(0, srcList.indexOf(current));
+    }
   }
 
   function startMonitor() {
@@ -148,6 +241,10 @@
       if (!video.paused && video.readyState >= 3) { lastProgressAt = Date.now(); return; }
       const limit = phase === "startup" ? START_GRACE : STALL_LIMIT;
       if (Date.now() - lastProgressAt >= limit) {
+        // 用户手动选过源：除非彻底无数据很久，否则不自动切（尊重选择）
+        if (manualPinned && Date.now() - lastProgressAt < STALL_LIMIT * 2) {
+          return;
+        }
         if (srcIdx + 1 < srcList.length) {
           nextSource("长时间无数据");
         } else {
@@ -160,10 +257,16 @@
   function attachSource(url) {
     hideOverlay();
     showLoading();
+    curLabel = sourceName(url);
     video.src = url;
     video.load();
     lastProgressAt = Date.now();
     startMonitor();
+    // HEAD 拿文件大小（用于把缓冲增长换算成速度），换源时清零重算
+    curBytes = 0; emaSpeed = 0;
+    fetchContentLength(url);
+    startSpeedMeter();
+    paintBadge();
   }
 
   function nextSource(reason) {
@@ -182,7 +285,6 @@
     console.info(`[source] ${reason}，切换到 ${next}`);
     const t = video.currentTime;
     attachSource(next);
-    // 保住播放位置
     if (t > 1) {
       video.addEventListener("loadedmetadata", function once() {
         video.removeEventListener("loadedmetadata", once);
@@ -190,6 +292,148 @@
       });
     }
   }
+
+  /** 手动切到指定源 */
+  function switchToSource(url) {
+    const i = srcList.indexOf(url);
+    if (i < 0 || i === srcIdx) return;
+    srcIdx = i;
+    srcSwitched = true;
+    manualPinned = true;          // 用户手动选定 → 之后不因"慢"自动切走
+    const t = video.currentTime;
+    attachSource(url);
+    if (t > 1) {
+      video.addEventListener("loadedmetadata", function once() {
+        video.removeEventListener("loadedmetadata", once);
+        try { video.currentTime = t; } catch {}
+      });
+    }
+    hidePicker();
+    showOsd(`已切换到 ${sourceName(url)}`, 900);
+  }
+
+  /* ── 源浮标 + 选择器 UI ──────────────────────────────────────────── */
+  // 浏览器不暴露"已下载字节"，所以用「缓冲增长率(秒/秒) × 码率(字节/秒)」换算实时速度：
+  //   码率 = 文件总字节 / 视频总时长（总字节靠一次 HEAD 拿 Content-Length）
+  //   速度 = Δ缓冲秒数 / Δt × 码率
+  let curBytes = 0;             // 当前视频文件总字节数（HEAD 拿）
+  let prevBufTotal = 0;         // 上一拍的缓冲总秒数
+  let prevBufAt = 0;            // 上一拍时间戳
+  let emaSpeed = 0;             // 平滑后的速度（字节/秒）
+
+  async function fetchContentLength(url) {
+    // 先 HEAD；部分反代不支持 HEAD，再用 Range:0-0 兜底
+    try {
+      const r = await fetch(url, { method: "HEAD", cache: "no-store" });
+      const cl = r.headers.get("Content-Length");
+      if (cl && +cl > 0) { curBytes = +cl; return; }
+    } catch {}
+    try {
+      const r = await fetch(url, { headers: { Range: "bytes=0-0" }, cache: "no-store" });
+      const cr = r.headers.get("Content-Range"); // bytes 0-0/12345678
+      if (cr) { const m = cr.match(/\/(\d+)/); if (m) { curBytes = +m[1]; return; } }
+      const cl = r.headers.get("Content-Length");
+      if (cl && +cl > 1) curBytes = +cl;
+    } catch {}
+  }
+
+  function bufTotal() {
+    // 已缓冲到的最大时间点（近似"已下载秒数"）
+    try {
+      const b = video.buffered;
+      return b.length ? b.end(b.length - 1) : 0;
+    } catch { return 0; }
+  }
+  function bufAhead() {
+    // 播放点前方还有多少秒缓冲
+    try {
+      const b = video.buffered, cur = video.currentTime;
+      for (let i = 0; i < b.length; i++) {
+        if (cur >= b.start(i) && cur <= b.end(i)) return b.end(i) - cur;
+      }
+      return Math.max(0, bufTotal() - cur);
+    } catch { return 0; }
+  }
+
+  function startSpeedMeter() {
+    clearInterval(speedTimer);
+    prevBufTotal = bufTotal();
+    prevBufAt = performance.now();
+    speedTimer = setInterval(paintBadge, 1000);
+  }
+
+  function paintBadge() {
+    const badge = $("#srcBadge");
+    if (!badge) return;
+    badge.hidden = false;
+
+    // 估算实时下载速度
+    const now = performance.now();
+    const total = bufTotal();
+    const dt = (now - prevBufAt) / 1000;
+    let instBytesPerSec = 0;
+    if (dt > 0.2) {
+      const dBuf = total - prevBufTotal;           // 这拍新增的缓冲秒数
+      // 只接受"缓慢前进"的增长；拖动/跳转会让缓冲瞬间跳变（大正数或负数），
+      // 这类异常增长不计入速度，避免显示成几十 MB/s 的假速度。
+      const plausible = dBuf > 0 && dBuf < dt * 20;  // 20 倍速以上视为跳变
+      if (plausible) {
+        const bytesPerSec = (curBytes && video.duration) ? curBytes / video.duration : 0;
+        instBytesPerSec = (dBuf / dt) * bytesPerSec;
+      }
+      prevBufTotal = total;
+      prevBufAt = now;
+    }
+    // EMA 平滑，避免数字乱跳
+    if (instBytesPerSec > 0) emaSpeed = emaSpeed * 0.6 + instBytesPerSec * 0.4;
+    else emaSpeed *= 0.7;
+
+    const speedTxt = emaSpeed > 20 * 1024
+      ? `${(emaSpeed / 1024 / 1024).toFixed(2)} MB/s`
+      : `${(emaSpeed / 1024).toFixed(0)} KB/s`;
+
+    const ahead = bufAhead();
+    // 全片已缓冲完 → 不再显示速度，显示"已缓存"（此时网速已无所谓）
+    const duration = video.duration || 0;
+    const fullyBuffered = duration > 0 && total >= duration - 1.5;
+    const label = fullyBuffered ? "已缓存" : speedTxt;
+
+    const warn = ahead < 2 && !video.paused && !fullyBuffered ? " warn" : "";
+    badge.className = "src-badge" + warn;
+    badge.innerHTML =
+      `<span class="dot"></span>${curLabel}<span class="spd">${label}</span>`;
+    badge.title = fullyBuffered ? "全片已缓存 · 点击切换片源" : `缓冲 ${ahead.toFixed(1)}s · 点击切换片源`;
+  }
+
+  function paintPicker() {
+    const box = $("#srcPicker");
+    if (!box) return;
+    box.innerHTML = srcList.map((u, i) => {
+      const cur = i === srcIdx ? " cur" : "";
+      return `<button type="button" class="src-item${cur}" data-i="${i}">
+        <span>${sourceName(u)}</span><span class="tag">${cur ? "使用中" : ""}</span>
+      </button>`;
+    }).join("");
+    box.onclick = (e) => {
+      const b = e.target.closest(".src-item");
+      if (!b) return;
+      switchToSource(srcList[Number(b.dataset.i)]);
+    };
+  }
+
+  function togglePicker() {
+    const box = $("#srcPicker");
+    if (!box) return;
+    if (box.hidden) {
+      paintPicker();
+      box.hidden = false;
+      showControls();
+    } else {
+      box.hidden = true;
+    }
+  }
+  function hidePicker() { const b = $("#srcPicker"); if (b) b.hidden = true; }
+
 
   /* ── 字幕 ─────────────────────────────────────────────────────────── */
   /**
@@ -868,6 +1112,18 @@
     bindWheelVolume();
     bindSpeedPop();
     $("#bSpeed").onclick = (e) => { e.stopPropagation(); toggleSpeedPop(); };
+
+    // 源浮标：点击打开/关闭选源面板
+    const badge = $("#srcBadge");
+    if (badge) {
+      badge.onclick = (e) => { e.stopPropagation(); togglePicker(); };
+    }
+    // 点空白处收起选源面板
+    document.addEventListener("click", (e) => {
+      const pk = $("#srcPicker");
+      if (!pk || pk.hidden) return;
+      if (!pk.contains(e.target) && !badge?.contains(e.target)) hidePicker();
+    });
 
     // 视频事件
     video.addEventListener("play",  () => { hideOverlay(); setPlayIcon(); });
