@@ -853,12 +853,55 @@
   }
 
   /* ── 全屏 ─────────────────────────────────────────────────────────── */
+  /** 是否移动端（触屏 + 移动 UA），用于锁定横屏 */
+  function isMobile() {
+    return navigator.maxTouchPoints > 0 &&
+      /Mobi|Android|iPhone|iPad|iPod|HarmonyOS/i.test(navigator.userAgent);
+  }
+
+  /** 进入全屏后锁定横屏（须在全屏 + 用户手势内调用；不支持则静默失败） */
+  function lockLandscape() {
+    try {
+      const o = screen.orientation;
+      if (o && typeof o.lock === "function") {
+        const r = o.lock("landscape");
+        if (r && typeof r.catch === "function") r.catch(() => {});
+      }
+    } catch {}
+  }
+
+  /** 退出全屏时解锁方向 */
+  function unlockOrientation() {
+    try {
+      const o = screen.orientation;
+      if (o && typeof o.unlock === "function") o.unlock();
+    } catch {}
+  }
+
+  /** 移动端全屏强制横屏：仅在触屏且高度大于宽度（竖屏）时旋转容器。
+   *  用 100vh/100vw，旋转后恰好铺满横屏画面；桌面端或横屏时不触发。 */
+  function applyFsOrient(fs) {
+    const shell = document.querySelector(".player-shell");
+    if (!shell) return;
+    const portrait = window.innerHeight > window.innerWidth;
+    shell.classList.toggle("fs-rotate", !!fs && isMobile() && portrait);
+  }
+
   function toggleFull() {
     const shell = document.querySelector(".player-shell");
     if (!isFullscreen()) {
-      (shell.requestFullscreen || shell.webkitRequestFullscreen || (() => {})).call(shell);
+      // 优先对整个播放器全屏（可锁横屏）；iOS Safari 不支持 div 全屏，退回原生视频全屏
+      if (shell.requestFullscreen || shell.webkitRequestFullscreen) {
+        const p = (shell.requestFullscreen || shell.webkitRequestFullscreen).call(shell);
+        if (p && typeof p.then === "function") p.catch(() => {});
+        // 点击手势内锁定横屏：满足浏览器对用户激活的要求
+        if (isMobile()) lockLandscape();
+      } else if (video.webkitEnterFullscreen) {
+        video.webkitEnterFullscreen();   // iOS 原生播放器自带横屏
+      }
     } else {
       (document.exitFullscreen || document.webkitExitFullscreen || (() => {})).call(document);
+      unlockOrientation();
     }
   }
 
@@ -930,12 +973,23 @@
       shell.classList.remove("controls-hidden");
       clearTimeout(hideTimer);
       syncFullIcon();
-      if (isFullscreen()) showControls();
+      applyFsOrient(isFullscreen());
+      if (isFullscreen() && isMobile()) {
+        lockLandscape();   // 兜底：部分浏览器全屏事件后才允许锁横屏
+        showControls();
+      } else if (!isFullscreen()) {
+        unlockOrientation();
+      }
       const p = $("#subPanel");
       if (p && !p.hidden) positionSubPanel();
     };
     document.addEventListener("fullscreenchange", onFsChange);
     document.addEventListener("webkitfullscreenchange", onFsChange);
+
+    // 全屏中用户物理转向 → 重新判断是否需要旋转
+    const reorient = () => { if (isFullscreen()) applyFsOrient(true); };
+    window.addEventListener("resize", reorient);
+    window.addEventListener("orientationchange", reorient);
 
     // 播放/暂停都重新计时（暂停后同样会在鼠标静止后隐藏）
     video.addEventListener("play", () => showControls());

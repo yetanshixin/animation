@@ -543,6 +543,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
   width: 100vw; height: 100vh;
   margin: 0; border: 0; border-radius: 0;
 }
+/* 移动端竖屏进全屏：旋转容器铺满横屏（JS 检测竖屏+触屏时加 .fs-rotate） */
+.player-shell.fs-rotate {
+  position: fixed; top: 0; left: 0;
+  width: 100vh; height: 100vw;
+  max-width: none; max-height: none;
+  transform: translate(100vw, 0) rotate(90deg); transform-origin: top left;
+}
 .player-shell:fullscreen .video-box,
 .player-shell:-webkit-full-screen .video-box {
   flex: 1 1 auto;
@@ -636,6 +643,30 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .sub-line.dragging { cursor: grabbing; outline: 1px dashed rgba(124,92,255,.9); outline-offset: 3px; }
 .sub-layer.hide-bg .sub-line { background: transparent; }
+
+/* 移动端字幕自适应：
+   用户设定值(--sub-size)作为基准，按视口收敛，避免竖屏小视频里字幕过大、
+   全屏横屏时偏小。桌面端不受影响（无媒体查询命中，直接用 --sub-size）。 */
+@media (max-width: 760px) {
+  /* 竖屏非全屏：以屏宽 ~4.8% 为上限，24px→约 18px，观感更协调 */
+  .sub-line { font-size: min(var(--sub-size, 24px), 4.8vw); }
+}
+/* 全屏横屏：按视口高度缩放，下限保留用户设定值，上限防止过大 */
+.player-shell:fullscreen .sub-line,
+.player-shell:-webkit-full-screen .sub-line {
+  font-size: clamp(var(--sub-size, 24px), 5vh, 46px);
+}
+@media (max-width: 760px) {
+  /* 移动端全屏：视口已横向，5.5vh 更贴合铺满后的画面 */
+  .player-shell:fullscreen .sub-line,
+  .player-shell:-webkit-full-screen .sub-line {
+    font-size: clamp(var(--sub-size, 24px), 5.5vh, 42px);
+  }
+}
+/* 兜底旋转态：屏幕物理仍是竖屏，视觉高度对应 vw，按 vw 缩放 */
+.player-shell.fs-rotate .sub-line {
+  font-size: clamp(var(--sub-size, 24px), 5.5vw, 42px);
+}
 
 /* 设置面板里的滑块行 */
 .sub-row { display: flex; align-items: center; gap: 10px; margin: 10px 0; font-size: 13px; }
