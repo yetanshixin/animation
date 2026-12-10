@@ -840,7 +840,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .src-badge.src-badge-top .spd { white-space: nowrap; }
 
 .src-picker {
-  position: absolute; right: 12px; top: 46px; z-index: 36;
+  /* fixed：非全屏时挂在顶部条下方，不随页面滚动；z-index 高于 watch-top(40) */
+  position: fixed; right: 12px; z-index: 45;
+  top: calc(var(--nav-h) + var(--safe-t) + 8px);
+  max-height: 70vh; overflow: auto;
   min-width: 180px; padding: 6px;
   border-radius: 12px;
   background: rgba(18, 19, 28, .96);
@@ -848,6 +851,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
   box-shadow: 0 10px 32px rgba(0,0,0,.5);
   backdrop-filter: blur(10px);
   display: flex; flex-direction: column; gap: 2px;
+}
+/* 全屏时顶部条不渲染，悬浮窗贴到视频内浮标下方 */
+.player-shell:fullscreen .src-picker,
+.player-shell:-webkit-full-screen .src-picker {
+  top: 56px;
 }
 .src-picker .src-item {
   display: flex; align-items: center; justify-content: space-between;
