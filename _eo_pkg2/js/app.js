@@ -1,0 +1,307 @@
+/* ============================================================================
+ * 首页逻辑：渲染 Hero / 继续观看 / 分类筛选 / 搜索
+ * ==========================================================================*/
+
+(() => {
+  const { $, $$, esc, allAnimes, Store, debounce, ICON, coverFallback } = AH;
+
+  const state = {
+    genre: "全部",
+    kind: "全部",
+    query: "",
+  };
+
+  /* ── 静态注入 ─────────────────────────────────────────────────────── */
+  function paintStatic() {
+    const site = window.SITE_CONFIG || window.LIBRARY?.site || {};
+    $("#siteTitle").textContent = site.title || "番剧馆";
+    $("#logoMark").innerHTML = ICON.play;
+    $("#searchIconWrap").innerHTML = ICON.search;
+    $("#qClear").innerHTML = ICON.close;
+    $("#btnRandom").innerHTML = ICON.rewind;
+
+    document.title = `${site.title || "番剧馆"} · 在线追番`;
+
+    $("#footerBrand").innerHTML = `© ${new Date().getFullYear()} ${esc(site.title || "番剧馆")}`;
+    const gh = $("#footerGithub");
+    gh.href = site.github || "#";
+    if (!site.github) gh.style.display = "none";
+    if (site.notice) {
+      const n = $("#footerNotice");
+      n.hidden = false;
+      n.textContent = site.notice;
+    }
+    $("#heroPlayIco").innerHTML = ICON.play;
+    $("#heroDetailIco").innerHTML = ICON.info;
+    $("#heroTag").innerHTML = `${ICON.fire}<span>精选推荐</span>`;
+  }
+
+  /* ── Hero ─────────────────────────────────────────────────────────── */
+  function paintHero(list) {
+    const featured = list.find((a) => a.featured) || list[0];
+    const hero = $("#hero");
+    if (!featured) { hero.hidden = true; return; }
+    hero.hidden = false;
+
+    const heroImg = $("#heroImg");
+    heroImg.dataset.chain = (featured.bannerChain || []).join("|");
+    heroImg.dataset.i = "0";
+    heroImg.onerror = () => coverFallback(heroImg);
+    heroImg.src = featured.banner;
+    heroImg.alt = featured.title;
+    $("#heroTitle").textContent = featured.title;
+
+    const meta = [
+      featured.year ? `${featured.year}${featured.season ? "·" + featured.season : ""}` : "",
+      featured.rating ? `<span class="rating">★ ${featured.rating}</span>` : "",
+      `共 ${featured.total} 集`,
+      featured.status || "",
+      ...featured.genres.slice(0, 3),
+    ].filter(Boolean);
+
+    $("#heroMeta").innerHTML = meta
+      .map((m) => `<span>${m}</span>`)
+      .join('<span class="dot"></span>');
+
+    $("#heroSummary").textContent = featured.summary || "暂无简介。";
+
+    // 有观看记录就从上次那集继续，否则从第 1 集
+    const last = Store.lastEp(featured.id) || 1;
+    $("#heroPlay").href  = `watch.html?id=${encodeURIComponent(featured.id)}&ep=${last}`;
+    $("#heroDetail").href = `watch.html?id=${encodeURIComponent(featured.id)}`;
+  }
+
+  /* ── 筛选条 ───────────────────────────────────────────────────────── */
+  /* ── 类型筛选：全部 / TV / 剧场版 ─────────────────────────────────── */
+  const KINDS = [
+    { key: "全部", label: "全部" },
+    { key: "tv", label: "TV" },
+    { key: "movie", label: "剧场版" },
+  ];
+
+  function paintKinds() {
+    const box = $("#kinds");
+    if (!box) return;
+    box.innerHTML = KINDS
+      .map((k) => `<button class="chip" type="button" data-k="${k.key}" aria-pressed="${k.key === state.kind}">${k.label}</button>`)
+      .join("");
+    box.onclick = (e) => {
+      const c = e.target.closest(".chip");
+      if (!c) return;
+      state.kind = c.dataset.k;
+      $$("#kinds .chip").forEach((x) => x.setAttribute("aria-pressed", String(x === c)));
+      renderList();
+    };
+  }
+
+  function paintChips(list) {
+    const genres = new Set();
+    list.forEach((a) => a.genres.forEach((g) => genres.add(g)));
+    const all = ["全部", ...Array.from(genres).sort()];
+    const box = $("#chips");
+    box.innerHTML = all
+      .map((g) => `<button class="chip" type="button" data-g="${esc(g)}" aria-pressed="${g === state.genre}">${esc(g)}</button>`)
+      .join("");
+    box.onclick = (e) => {
+      const c = e.target.closest(".chip");
+      if (!c) return;
+      state.genre = c.dataset.g;
+      $$("#chips .chip").forEach((x) => x.setAttribute("aria-pressed", String(x === c)));
+      renderList();
+    };
+  }
+
+  /* ── 卡片 ─────────────────────────────────────────────────────────── */
+  function card(a) {
+    const ratio = Store.ratio(a.id, a.total);
+    const lastEp = Store.lastEp(a.id);
+    return `
+      <a class="card reveal" href="watch.html?id=${encodeURIComponent(a.id)}${lastEp ? `&ep=${lastEp}` : ""}">
+        <div class="poster">
+          <img src="${esc(a.cover)}" data-chain="${esc((a.coverChain || []).join("|"))}" data-i="0"
+               onerror="AH.coverFallback(this)" alt="${esc(a.title)} 海报" loading="lazy" decoding="async">
+          ${a.year ? `<span class="badge-year">${a.year}</span>` : ""}
+          ${a.rating ? `<span class="badge-rating">★ ${a.rating}</span>` : ""}
+          <span class="badge-eps">${a.kind === "movie" ? "剧场版" : `${a.total} 集`}</span>
+          <div class="play-hint"><span>${ICON.play}</span></div>
+          ${ratio > 0 ? `<div class="watch-bar"><i style="width:${Math.round(ratio * 100)}%"></i></div>` : ""}
+        </div>
+        <div class="card-body">
+          <div class="card-title" title="${esc(a.title)}">${esc(a.title)}</div>
+          <div class="card-sub">
+            ${a.titleRomaji ? `<span>${esc(a.titleRomaji)}</span><span class="dot"></span>` : ""}
+            <span>${esc(a.status || "—")}</span>
+          </div>
+        </div>
+      </a>`;
+  }
+
+  function skeleton(n = 12) {
+    return Array.from({ length: n }, () => `
+      <div class="card skeleton">
+        <div class="sk-poster"><span class="shimmer"></span></div>
+        <div class="sk-line"><span class="shimmer"></span></div>
+        <div class="sk-line short"><span class="shimmer"></span></div>
+      </div>`).join("");
+  }
+
+  /* ── 过滤逻辑 ─────────────────────────────────────────────────────── */
+  function filtered(list) {
+    const q = state.query.trim().toLowerCase();
+    return list.filter((a) => {
+      if (state.kind !== "全部" && a.kind !== state.kind) return false;
+      if (state.genre !== "全部" && !a.genres.includes(state.genre)) return false;
+      if (!q) return true;
+      const hay = [a.title, a.titleRomaji, a.studio, a.summary, ...a.genres]
+        .filter(Boolean).join(" ").toLowerCase();
+      return hay.includes(q);
+    });
+  }
+
+  /* ── 渲染列表 ─────────────────────────────────────────────────────── */
+  function renderList() {
+    const list = allAnimes();
+    const out = filtered(list);
+    const grid = $("#grid");
+    const title = $("#listTitle");
+    const count = $("#listCount");
+
+    const kindLabel = state.kind === "movie" ? "剧场版" : state.kind === "tv" ? "TV" : "";
+    const genreLabel = state.genre === "全部" ? "" : state.genre;
+    title.textContent = state.query
+      ? `搜索「${state.query}」`
+      : (kindLabel || genreLabel ? [kindLabel, genreLabel].filter(Boolean).join(" · ") : "全部动漫");
+    count.textContent = `${out.length} 部`;
+
+    if (!out.length) {
+      grid.innerHTML = `
+        <div class="empty">
+          <div class="ico">${ICON.search}</div>
+          <h3>没有找到匹配的动漫</h3>
+          <p>换个关键词，或点「全部」看看。</p>
+        </div>`;
+      return;
+    }
+    grid.innerHTML = out.map(card).join("");
+    revealIn(grid);
+  }
+
+  /* ── 继续观看 ─────────────────────────────────────────────────────── */
+  function renderContinue() {
+    const list = allAnimes()
+      .filter((a) => {
+        const r = Store.ratio(a.id, a.total);
+        const last = Store.lastEp(a.id);
+        return last && r < 1;
+      })
+      // 最近看的排最前
+      .sort((a, b) => Store.lastAt(b.id) - Store.lastAt(a.id));
+
+    const sec = $("#continueSection");
+    if (!list.length) { sec.hidden = true; return; }
+    sec.hidden = false;
+    $("#continueCount").textContent = `${list.length} 部`;
+
+    $("#continueGrid").innerHTML = list.map((a) => {
+      const last = Store.lastEp(a.id);
+      const p = Store.getPos(a.id, last);
+      const pct = p && p.d ? Math.round(p.t / p.d * 100) : 0;
+      return `
+        <a class="card reveal" href="watch.html?id=${encodeURIComponent(a.id)}&ep=${last}">
+          <div class="poster">
+            <img src="${esc(a.cover)}" data-chain="${esc((a.coverChain || []).join("|"))}" data-i="0"
+                 onerror="AH.coverFallback(this)" alt="" loading="lazy" decoding="async">
+            <span class="badge-eps">看到第 ${last} 集</span>
+            <div class="play-hint"><span>${ICON.play}</span></div>
+            ${pct ? `<div class="watch-bar"><i style="width:${pct}%"></i></div>` : ""}
+          </div>
+          <div class="card-body">
+            <div class="card-title">${esc(a.title)}</div>
+            <div class="card-sub"><span>${pct ? `本集 ${pct}%` : "继续观看"}</span></div>
+          </div>
+        </a>`;
+    }).join("");
+    revealIn($("#continueGrid"));
+  }
+
+  /* ── 进场动画 ─────────────────────────────────────────────────────── */
+  let io;
+  function revealIn(root) {
+    const items = Array.from(root.querySelectorAll(".reveal:not(.in)"));
+    if (!("IntersectionObserver" in window)) { items.forEach((i) => i.classList.add("in")); return; }
+    io ||= new IntersectionObserver((entries) => {
+      entries.forEach((en, i) => {
+        if (!en.isIntersecting) return;
+        setTimeout(() => en.target.classList.add("in"), Math.min(i * 40, 300));
+        io.unobserve(en.target);
+      });
+    }, { rootMargin: "60px 0px" });
+    items.forEach((i) => io.observe(i));
+  }
+
+  /* ── 事件绑定 ─────────────────────────────────────────────────────── */
+  function bind() {
+    const box = $("#searchBox");
+    const input = $("#q");
+
+    input.addEventListener("input", debounce(() => {
+      state.query = input.value;
+      box.classList.toggle("has-value", !!input.value);
+      renderList();
+    }, 180));
+
+    $("#qClear").onclick = () => {
+      input.value = ""; state.query = "";
+      box.classList.remove("has-value");
+      renderList(); input.focus();
+    };
+
+    $("#btnRandom").onclick = () => {
+      const list = allAnimes();
+      if (!list.length) return;
+      const a = list[Math.floor(Math.random() * list.length)];
+      const last = Store.lastEp(a.id) || 1;
+      location.href = `watch.html?id=${encodeURIComponent(a.id)}&ep=${last}`;
+    };
+
+    // 快捷键：/ 聚焦搜索
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "/" && document.activeElement !== input) {
+        e.preventDefault(); input.focus();
+      }
+    });
+  }
+
+  /* ── 启动 ─────────────────────────────────────────────────────────── */
+  function boot() {
+    const grid = $("#grid");
+    grid.innerHTML = skeleton(12);            // 骨架屏 → 数据到位后替换
+    paintStatic();
+    const list = allAnimes();
+
+    if (!list.length) {
+      grid.innerHTML = `
+        <div class="empty">
+          <div class="ico">${ICON.info}</div>
+          <h3>片库还是空的</h3>
+          <p>在 <code>data/animes/</code> 里新建一个动漫文件，并在 <code>data/animes/index.js</code> 的列表里加一行文件名。</p>
+        </div>`;
+      return;
+    }
+
+    paintHero(list);
+    paintKinds();
+    paintChips(list);
+    renderContinue();
+    renderList();
+    bind();
+  }
+
+  // 等动漫数据加载完再启动（动态加载是异步的）
+  function whenReady() {
+    if (window.__ANIMES_READY__) boot();
+    else window.addEventListener("animeReady", boot, { once: true });
+  }
+
+  document.addEventListener("DOMContentLoaded", whenReady);
+})();
