@@ -44,13 +44,14 @@ const AH = (() => {
   }
 
   /**
-   * 多源候选列表：按优先级返回同一集的所有可播放地址。
+   * 多源候选列表：按"实测成功率"从高到低返回同一集的所有可播放地址。
    *
    * 背景：*.pages.dev 在国内被 Cloudflare 固定解析到洛杉矶机房（172.66.x），
    * 实测只有 0~30 KB/s，视频必然转圈；而 GitHub 第三方反代能跑 100~400 KB/s。
    * 浏览器无法对同一域名换 IP（证书只签 *.pages.dev），所以只能换"源"。
    *
-   * 顺序：自建代理 → GitHub 反代们 → Releases 原链（兜底）
+   * 顺序（越前越快，实测依据见 README）：自建 mirrors（含 EdgeOne）→
+   *   GitHub 反代 → pages.dev 自建代理（慢，靠后）→ Releases 原链（兜底）
    */
   const GH_PROXIES = [
     "https://gh-proxy.com/",
@@ -68,12 +69,8 @@ const AH = (() => {
     const origin = `https://github.com/yetanshixin/animation/releases/download/${tag}/${file}`;
 
     const out = [];
-    const proxy = window.SITE_CONFIG?.proxy || window.LIBRARY?.site?.proxy;
-    if (proxy) {
-      const base = proxy.endsWith("/") ? proxy.slice(0, -1) : proxy;
-      out.push(`${base}/${tag}/${file}`);
-    }
-    // 自定义反代列表（site.js 里可覆盖）
+
+    // 1) 自建 mirrors（site.js 里配，EdgeOne 等国内可达的源放这里，最优先）
     const extra = window.SITE_CONFIG?.mirrors;
     if (Array.isArray(extra)) {
       extra.forEach((m) => {
@@ -83,7 +80,18 @@ const AH = (() => {
         }
       });
     }
+
+    // 2) 内置 GitHub 反代（实测比 pages.dev 快得多）
     GH_PROXIES.forEach((p) => out.push(p + origin));
+
+    // 3) 自建 pages.dev 代理（国内被限速，放后面）
+    const proxy = window.SITE_CONFIG?.proxy || window.LIBRARY?.site?.proxy;
+    if (proxy) {
+      const base = proxy.endsWith("/") ? proxy.slice(0, -1) : proxy;
+      out.push(`${base}/${tag}/${file}`);
+    }
+
+    // 4) Releases 原链（兜底）
     if (release.base) {
       const b = release.base.endsWith("/") ? release.base : release.base + "/";
       out.push(b + file);
