@@ -95,11 +95,10 @@
    * pages.dev 在国内被解析到洛杉矶机房（0~30 KB/s），GitHub 反代能跑 100~600 KB/s。
    *
    * 策略：
-   *   1. 直接播放记忆源/首选源，不做并发竞速。
-   *   2. 不因「慢 / 超时无数据」自动切换——交给用户手动切源（右上角浮标）。
-   *   3. 唯一例外：当前源「报错无法播放」时降级到下一个候选源，避免卡死。
+   *   1. 每次刷新都按默认顺序（gh-proxy 在前）播放首选源，不记忆上次用过的源。
+   *   2. 不因「慢 / 超时无数据」自动切换——交给用户手动切源（右上角按钮）。
+   *   3. 当前源报错播不了时不自动切换，提示用户手动换源。
    */
-  const SOURCE_KEY = "animehub:goodsource:v1";
   let srcList = [];
   let srcIdx = 0;
   let curLabel = "";            // 当前源短名
@@ -119,26 +118,17 @@
     } catch { return "片源"; }
   }
 
-  function rememberSource(url) {
-    try { localStorage.setItem(SOURCE_KEY, url); } catch {}
-  }
-  function preferredFirst(list) {
-    let pref = "";
-    try { pref = localStorage.getItem(SOURCE_KEY) || ""; } catch {}
-    if (!pref || !list.includes(pref)) return list.slice();
-    return [pref, ...list.filter((u) => u !== pref)];
-  }
-
   async function startSources(list, ep) {
-    const all = preferredFirst(list.filter(Boolean));
+    // 不记忆上次使用的源：每次刷新都按 buildSources 默认顺序（gh-proxy 在前）
+    const all = list.filter(Boolean);
     srcList = all;
     srcIdx = 0;
-    manualPinned = false;       // 换集时重置手动选择
+    manualPinned = false;
     if (!all.length) {
       showError("没有可用的片源地址。", "片源缺失");
       return;
     }
-    // 直接播放记忆源/首选源；不自动竞速、不因慢自动切，全靠用户手动切源
+    // 直接播放首选源；不自动竞速、不因慢自动切，全靠用户手动切源
     attachSource(all[0]);
   }
 
@@ -229,8 +219,8 @@
 
   function paintBadge() {
     const badge = $("#srcBadge");
-    if (!badge) return;
-    badge.hidden = false;
+    const topBadge = $("#srcBadgeTop");
+    if (!badge && !topBadge) return;
 
     // 估算实时下载速度
     const now = performance.now();
@@ -268,10 +258,16 @@
     const label = fullyBuffered ? "已缓存" : speedTxt;
 
     const warn = ahead < 2 && !video.paused && !fullyBuffered ? " warn" : "";
-    badge.className = "src-badge" + warn;
-    badge.innerHTML =
-      `<span class="dot"></span>${curLabel}<span class="spd">${label}</span>`;
-    badge.title = fullyBuffered ? "全片已缓存 · 点击切换片源" : `缓冲 ${ahead.toFixed(1)}s · 点击切换片源`;
+    const html = `<span class="dot"></span>${curLabel}<span class="spd">${label}</span>`;
+    const title = fullyBuffered ? "全片已缓存 · 点击切换片源" : `缓冲 ${ahead.toFixed(1)}s · 点击切换片源`;
+
+    [badge, topBadge].forEach((b) => {
+      if (!b) return;
+      b.hidden = false;
+      b.className = "src-badge" + (b === topBadge ? " src-badge-top" : "") + warn;
+      b.innerHTML = html;
+      b.title = title;
+    });
   }
 
   /* ── 换源列表：打开即对每个源实时测速，右侧显示速度 ── */
@@ -947,9 +943,11 @@
     video.addEventListener("ended", () => showControls());
   }
 
-  /* ── 全屏手势：左右拖动调进度 · 左半屏上下调亮度 · 右半屏上下调音量 ──
-   * 仅移动端全屏生效。纯视觉亮度用视频滤镜，音量用 video.volume。
-   * 拖动结束若整体是「点击」则切换播放/暂停。 */
+  /* ── 触摸手势（仅移动端）──────────────────────────────────────────
+   * · 长按画面 3 倍速，松开还原用户原倍速；
+   * · 全屏下：左右拖调进度、左半屏上下调亮度、右半屏上下调音量；
+   * · 移动端点屏幕不暂停（暂停请用按钮）；桌面端点击仍暂停（见 bind() 的 video-box click）。
+   */
   let brightness = 1;
   function setBrightness(v) {
     brightness = Math.max(0.2, Math.min(1, v));
@@ -961,22 +959,46 @@
     if (!shell) return;
     const H_SWIPE = 40;   // 水平位移超过此值判定为左右拖
     const V_SWIPE = 40;   // 垂直位移超过此值判定为上下拖
+    const LONGPRESS_MS = 400;
     let g = null;
+    let lpTimer = 0;
 
     const fmtSigned = (s) => (s >= 0 ? "+" : "-") + fmtTime(Math.abs(s));
 
+    const cancelLpTimer = () => { clearTimeout(lpTimer); lpTimer = 0; };
+    const endLongPress = () => {
+      if (g && g.lpActive) {
+        try { video.playbackRate = g.prevRate; } catch {}
+        g.lpActive = false;
+        showOsd(`${ICON.speed}<span>倍速 ${g.prevRate.toFixed(1)}x</span>`, 1200);
+      }
+      cancelLpTimer();
+    };
+
     shell.addEventListener("touchstart", (e) => {
-      if (!isFullscreen() || !isMobile()) return;
-      if (e.touches.length !== 1) return;
+      if (!isMobile()) return;
+      if (e.touches.length !== 1) {           // 多指：取消手势与长按
+        cancelLpTimer(); endLongPress(); g = null; return;
+      }
       const t = e.touches[0];
-      // 只处理视频画面区域；控件条/浮层/选择器/字幕条上的触摸不触发手势
+      // 控件条/浮层/选择器/字幕条上的触摸不触发手势
       if (e.target.closest("#srcPicker, .ctrlbar, .overlay, .sub-panel, .sub-line")) return;
       g = {
         mode: null, x0: t.clientX, y0: t.clientY,
         w: window.innerWidth, h: window.innerHeight,
         t0: video.currentTime, dur: video.duration || 0,
-        v0: video.muted ? 0 : video.volume, b0: brightness, moved: false,
+        v0: video.muted ? 0 : video.volume, b0: brightness,
+        moved: false, lpActive: false, prevRate: video.playbackRate,
       };
+      // 长按 → 3 倍速（仅播放中启用）
+      cancelLpTimer();
+      lpTimer = setTimeout(() => {
+        if (g && !g.moved && !g.mode && !video.paused) {
+          g.lpActive = true;
+          try { video.playbackRate = 3; } catch {}
+          showOsd(`${ICON.speed}<span>3 倍速播放中（松手还原）</span>`, 60000);
+        }
+      }, LONGPRESS_MS);
     }, { passive: true });
 
     shell.addEventListener("touchmove", (e) => {
@@ -985,13 +1007,18 @@
       const dx = t.clientX - g.x0, dy = t.clientY - g.y0;
       const ax = Math.abs(dx), ay = Math.abs(dy);
 
+      // 一旦移动，取消长按（除非已经进入长按倍速态）
+      if (!g.moved && (ax > 10 || ay > 10)) { g.moved = true; cancelLpTimer(); }
+      if (g.lpActive) { if (e.cancelable) e.preventDefault(); return; }  // 长按中不动画面
+
+      if (!isFullscreen()) return;             // 拖动调节仅在全屏生效
+
       if (!g.mode) {
         if (ax < 12 && ay < 12) return;           // 还没到判定阈值
         if (ax >= ay && ax >= H_SWIPE) g.mode = "seek";
         else if (ay > ax && ay >= V_SWIPE) g.mode = t.clientX < g.w / 2 ? "bright" : "vol";
         else return;
       }
-      g.moved = true;
       if (e.cancelable) e.preventDefault();       // 阻止页面滚动/回弹
 
       if (g.mode === "seek") {
@@ -1020,11 +1047,12 @@
 
     const end = () => {
       if (!g) return;
+      cancelLpTimer();
+      if (g.lpActive) { endLongPress(); g = null; return; }   // 长按松开：还原倍速，不触发其它
       if (g.mode === "seek" && g._nt != null) {
         try { video.currentTime = g._nt; } catch {}
       }
-      // 没有明显拖动 → 视为点击切播放/暂停
-      if (!g.moved) togglePlay();
+      // 移动端点击不暂停（不调用 togglePlay）
       g = null;
     };
     shell.addEventListener("touchend", end);
@@ -1178,7 +1206,6 @@
     $("#bFull").onclick = toggleFull;
     $("#btnRetry").onclick = () => {
       hideOverlay();
-      try { localStorage.removeItem(SOURCE_KEY); } catch {}
       loadEpisode(state.ep);
       video.play().catch(() => {});
     };
@@ -1196,16 +1223,17 @@
     bindSpeedPop();
     $("#bSpeed").onclick = (e) => { e.stopPropagation(); toggleSpeedPop(); };
 
-    // 源浮标：点击打开/关闭选源面板
+    // 源浮标：点击打开/关闭选源面板（全屏用视频内浮标，非全屏用顶部条按钮）
     const badge = $("#srcBadge");
-    if (badge) {
-      badge.onclick = (e) => { e.stopPropagation(); togglePicker(); };
-    }
+    const topBadge = $("#srcBadgeTop");
+    [badge, topBadge].forEach((b) => {
+      if (b) b.onclick = (e) => { e.stopPropagation(); togglePicker(); };
+    });
     // 点空白处收起选源面板
     document.addEventListener("click", (e) => {
       const pk = $("#srcPicker");
       if (!pk || pk.hidden) return;
-      if (!pk.contains(e.target) && !badge?.contains(e.target)) hidePicker();
+      if (!pk.contains(e.target) && !badge?.contains(e.target) && !topBadge?.contains(e.target)) hidePicker();
     });
 
     // 视频事件
@@ -1222,11 +1250,7 @@
       Store.setPos(state.anime.id, state.ep, video.currentTime, video.duration);
     });
     video.addEventListener("waiting", showLoading);
-    video.addEventListener("playing", () => {
-      hideOverlay();
-      // 这个源能正常播，记住它
-      if (video.currentSrc) rememberSource(video.currentSrc);
-    });
+    video.addEventListener("playing", hideOverlay);
     video.addEventListener("canplay", hideOverlay);
 
     video.addEventListener("ended", () => {
@@ -1317,14 +1341,13 @@
       setTimeout(() => $("#kbdHint").classList.remove("show"), 7000);
     }
 
-    // 视频区点击 = 播放/暂停（仅在控件隐藏时）
+    // 视频区点击 = 播放/暂停（PC 保留；移动端点击不暂停，暂停请用按钮）
     $(".video-box").addEventListener("click", (e) => {
       if (e.target.closest(".overlay")) return;
       if (e.target.closest(".sub-panel")) return;      // 面板内点击不暂停
       if (e.target.closest(".sub-line")) return;       // 字幕条点击不暂停
-      // 移动端全屏已由触摸手势处理 tap（点击切播放），避免重复触发
-      if (isFullscreen() && isMobile()) return;
       toggleSubPanel(false);                            // 点别处收起面板
+      if (isMobile()) return;                           // 移动端点击画面不暂停
       togglePlay();
     });
   }
