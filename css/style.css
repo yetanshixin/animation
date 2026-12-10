@@ -825,6 +825,20 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .src-badge.warn .dot { background: #f5a623; box-shadow: 0 0 6px rgba(245,166,35,.6); }
 .src-badge .spd { color: #8b90a5; font-weight: 500; }
 
+/* 非全屏：视频内的浮标会被顶部条遮挡，改用 watch-top 里的顶部按钮 */
+.src-badge:not(.src-badge-top) { display: none; }
+.player-shell:fullscreen .src-badge:not(.src-badge-top),
+.player-shell:-webkit-full-screen .src-badge:not(.src-badge-top) { display: inline-flex; }
+/* 顶部条里的换源按钮：内联样式，不绝对定位 */
+.src-badge.src-badge-top {
+  position: static; right: auto; top: auto; z-index: auto;
+  flex: none; max-width: 42vw;
+  background: rgba(10,10,16,.7); backdrop-filter: blur(10px);
+  border: 1px solid var(--line);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.src-badge.src-badge-top .spd { white-space: nowrap; }
+
 .src-picker {
   position: absolute; right: 12px; top: 46px; z-index: 36;
   min-width: 180px; padding: 6px;
