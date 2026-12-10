@@ -372,9 +372,10 @@
     } else {
       box.hidden = true;
       probeToken++;           // 关闭后使进行中的测速结果失效
+      showControls();         // 重新武装自动隐藏
     }
   }
-  function hidePicker() { const b = $("#srcPicker"); if (b) { b.hidden = true; probeToken++; } }
+  function hidePicker() { const b = $("#srcPicker"); if (b) { b.hidden = true; probeToken++; showControls(); } }
 
 
   /* ── 字幕 ─────────────────────────────────────────────────────────── */
@@ -876,7 +877,7 @@
     if (!isFullscreen()) return;
     // 播放或暂停都计时隐藏；鼠标一动就重新显示，便于暂停后截图
     hideTimer = setTimeout(() => {
-      if (isFullscreen() && !subPanelOpen()) {
+      if (isFullscreen() && !subPanelOpen() && !pickerOpen()) {
         shell.classList.add("controls-hidden");
         // 与字幕面板同款做法：直接 hidden，不靠 opacity
         forceHidePops();
@@ -897,6 +898,12 @@
   function subPanelOpen() {
     const p = $("#subPanel");
     return p && !p.hidden;
+  }
+
+  /** 换源列表（含测速）开着时不隐藏控件，避免测速没出结果就消失了 */
+  function pickerOpen() {
+    const b = $("#srcPicker");
+    return b && !b.hidden;
   }
 
   function bindFullscreenAutoHide() {
