@@ -389,6 +389,10 @@
       ? `${(emaSpeed / 1024 / 1024).toFixed(2)} MB/s`
       : `${(emaSpeed / 1024).toFixed(0)} KB/s`;
 
+    // 加载浮层上也显示当前速度（"正在加载片源... 512 KB/s"）
+    const loadSpd = $("#loadSpeed");
+    if (loadSpd) loadSpd.textContent = emaSpeed > 0 ? ` ${speedTxt}` : "";
+
     const ahead = bufAhead();
     // 全片已缓冲完 → 不再显示速度，显示"已缓存"（此时网速已无所谓）
     const duration = video.duration || 0;
