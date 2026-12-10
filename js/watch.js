@@ -26,10 +26,7 @@
   function paintIcons() {
     $("#btnBack").innerHTML     = ICON.arrowL;
     $("#btnTopDetail").innerHTML= ICON.info;
-    $("#bPrev").innerHTML       = ICON.prev;
-    $("#bNext").innerHTML       = ICON.next;
-    $("#bBack10").innerHTML     = ICON.back10;
-    $("#bFwd10").innerHTML      = ICON.fwd10;
+    $("#bPlay").innerHTML       = ICON.play;
     $("#bMute").innerHTML       = ICON.vol;
     $("#bSpeed").innerHTML      = `${ICON.speed}<span>1.0x</span>`;
     $("#bFull").innerHTML       = ICON.full;
@@ -1142,10 +1139,6 @@
   /* ── 事件绑定 ─────────────────────────────────────────────────────── */
   function bind() {
     $("#bPlay").onclick = togglePlay;
-    $("#bPrev").onclick = () => gotoEp(-1);
-    $("#bNext").onclick = () => gotoEp(+1);
-    $("#bBack10").onclick = () => seekBy(-10);
-    $("#bFwd10").onclick = () => seekBy(+10);
     $("#bFull").onclick = toggleFull;
     $("#btnRetry").onclick = () => {
       hideOverlay();
