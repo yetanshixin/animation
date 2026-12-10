@@ -44,20 +44,17 @@ const AH = (() => {
   }
 
   /**
-   * 多源候选列表：按"实测成功率"从高到低返回同一集的所有可播放地址。
+   * 多源候选列表：按实测速度从高到低返回同一集的所有可播放地址。
    *
-   * 背景：*.pages.dev 在国内被 Cloudflare 固定解析到洛杉矶机房（172.66.x），
-   * 实测只有 0~30 KB/s，视频必然转圈；而 GitHub 第三方反代能跑 100~400 KB/s。
-   * 浏览器无法对同一域名换 IP（证书只签 *.pages.dev），所以只能换"源"。
+   * 顺序按 测速.py 实测排名排列（关掉 VPN 在本地跑可重新校准）：
+   *   gh-proxy(最快) → 自建 pages.dev 代理 → Releases 原链 → ghfast → ghproxy.net(最慢)
+   * 若 site.js 配了 mirrors（如自建源）则排最前。
    *
-   * 顺序（越前越快，实测依据见 README）：GitHub 反代 → pages.dev 自建代理
-   *   （慢，靠后）→ Releases 原链（兜底）；若 site.js 配了 mirrors（如可用的
-   *   自建源）则排最前。
+   * 说明：浏览器无法对同一域名换 IP（证书只签 *.pages.dev），所以只能换"源"。
    */
   const GH_PROXIES = [
-    "https://gh-proxy.com/",
-    "https://ghproxy.net/",
     "https://ghfast.top/",
+    "https://ghproxy.net/",
   ];
 
   function buildSources(release, ep) {
@@ -82,21 +79,25 @@ const AH = (() => {
       });
     }
 
-    // 2) 内置 GitHub 反代（实测比 pages.dev 快得多）
-    GH_PROXIES.forEach((p) => out.push(p + origin));
+    // 2) gh-proxy（实测最快）
+    out.push("https://gh-proxy.com/" + origin);
 
-    // 3) 自建 pages.dev 代理（国内被限速，放后面）
+    // 3) 自建 pages.dev 代理
     const proxy = window.SITE_CONFIG?.proxy || window.LIBRARY?.site?.proxy;
     if (proxy) {
       const base = proxy.endsWith("/") ? proxy.slice(0, -1) : proxy;
       out.push(`${base}/${tag}/${file}`);
     }
 
-    // 4) Releases 原链（兜底）
+    // 4) Releases 原链
     if (release.base) {
       const b = release.base.endsWith("/") ? release.base : release.base + "/";
       out.push(b + file);
     }
+
+    // 5) 其余反代（较慢，靠后）
+    GH_PROXIES.forEach((p) => out.push(p + origin));
+
     return [...new Set(out)];
   }
 

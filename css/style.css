@@ -844,7 +844,14 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .src-picker .src-item:hover { background: rgba(255,255,255,.08); color: #fff; }
 .src-picker .src-item.cur { background: rgba(124,92,255,.20); color: #fff; }
-.src-picker .src-item .tag { font-size: 11px; color: var(--ok, #35d07f); font-weight: 700; }
+.src-picker .src-item .nm { flex: 1 1 auto; }
+.src-picker .src-item .spd {
+  flex: none; min-width: 62px; text-align: right;
+  font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums;
+  color: var(--ok, #35d07f);
+}
+.src-picker .src-item .spd.is-cur { color: var(--brand-2, #22d3ee); }
+.src-picker .src-item .spd.bad { color: #fb7185; }
 
 /* 播放器自绘遮罩（仅用于加载 / 出错 / 大播放键） */
 .overlay {
@@ -996,7 +1003,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
   margin: 18px 0 0;
 }
-.ctrlbar .time { font-variant-numeric: tabular-nums; color: var(--text-dim); font-size: 13px; }
+/* 分组：桌面端用 contents 摊平进同一条 flex 行（不改动原有单行观感） */
+.ctrl-main, .ctrl-tools { display: contents; }
+.ctrlbar .time { font-variant-numeric: tabular-nums; color: var(--text-dim); font-size: 13px; white-space: nowrap; }
 .seek {
   position: relative; flex: 1 1 200px; height: 34px; display: flex; align-items: center;
 }
@@ -1098,6 +1107,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .logo .t { display: none; }
   .grid { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; }
   .hero-cta .btn { flex: 1 1 auto; }
-  .ctrlbar { gap: 8px; }
-  .seek { flex-basis: 100%; }
+
+  /* 移动端控制栏两行布局：
+     第一行 [播放键][进度条][时间]，第二行放其余按钮 */
+  .ctrlbar { gap: 8px 10px; }
+  .ctrl-main, .ctrl-tools { display: flex; align-items: center; gap: 8px; }
+  .ctrl-main { flex: 1 1 100%; min-width: 0; }
+  .ctrl-tools { flex: 1 1 100%; justify-content: flex-end; }
+  .ctrl-main .seek { flex: 1 1 auto; min-width: 0; }
+  .ctrl-main .time { flex: none; font-size: 12.5px; }
 }

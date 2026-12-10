@@ -157,27 +157,7 @@
     paintBadge();
   }
 
-  /** 仅用于「当前源报错无法播放」时降级到下一个候选源；不参与超时自动切换 */
-  function nextSource(reason) {
-    if (srcIdx + 1 >= srcList.length) {
-      showError(
-        `当前源无法播放（${reason}），也没有可用的备用源。可点右上角换源，或复制直链到本地播放器。`,
-        "片源加载失败"
-      );
-      return;
-    }
-    srcIdx += 1;
-    const next = srcList[srcIdx];
-    console.info(`[source] ${reason}，切换到 ${next}`);
-    const t = video.currentTime;
-    attachSource(next);
-    if (t > 1) {
-      video.addEventListener("loadedmetadata", function once() {
-        video.removeEventListener("loadedmetadata", once);
-        try { video.currentTime = t; } catch {}
-      });
-    }
-  }
+  /** 仅用于「当前源报错无法播放」时切换：已移除自动降级，交给用户手动换源 */
 
   /** 手动切到指定源 */
   function switchToSource(url) {
@@ -294,13 +274,56 @@
     badge.title = fullyBuffered ? "全片已缓存 · 点击切换片源" : `缓冲 ${ahead.toFixed(1)}s · 点击切换片源`;
   }
 
+  /* ── 换源列表：打开即对每个源实时测速，右侧显示速度 ── */
+  let probeToken = 0;          // 每次打开选择器自增，丢弃过期结果
+  const PROBE_BYTES = 256 * 1024;   // 每源实测读 256KB（够算速度又省流量）
+
+  function fmtKb(kbps) {
+    return kbps >= 1024 ? `${(kbps / 1024).toFixed(2)} MB/s` : `${kbps.toFixed(0)} KB/s`;
+  }
+
+  /**
+   * 实测单个源，返回 KB/s；无法读取返回 -1。
+   * 注意：浏览器 fetch 受 CORS 限制，只有带 Access-Control-Allow-Origin 的源能测
+   * （实测 gh-proxy / pages.dev 支持，ghfast / ghproxy.net / 原链不支持）。
+   * 中途超时按「已读字节 / 用时」算真实慢速，而不是笼统判超时。
+   */
+  async function measureSource(url, timeout = 3500) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeout);
+    const t0 = performance.now();
+    let got = 0;
+    try {
+      const res = await fetch(url, {
+        headers: { Range: `bytes=0-${PROBE_BYTES - 1}` },
+        signal: ctrl.signal, cache: "no-store",
+      });
+      if (!res.ok && res.status !== 206) return -1;
+      const reader = res.body.getReader();
+      while (got < PROBE_BYTES) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        got += value.length;
+      }
+      try { reader.cancel(); } catch {}
+    } catch {
+      const secs = (performance.now() - t0) / 1000;
+      return got > 0 ? got / 1024 / secs : -1;   // 有部分数据算真实慢速；无数据=CORS/失败
+    } finally {
+      clearTimeout(timer);
+    }
+    const secs = (performance.now() - t0) / 1000;
+    return got > 0 && secs > 0 ? got / 1024 / secs : -1;
+  }
+
   function paintPicker() {
     const box = $("#srcPicker");
     if (!box) return;
     box.innerHTML = srcList.map((u, i) => {
       const cur = i === srcIdx ? " cur" : "";
+      const tag = cur ? "使用中" : "测速中…";
       return `<button type="button" class="src-item${cur}" data-i="${i}">
-        <span>${sourceName(u)}</span><span class="tag">${cur ? "使用中" : ""}</span>
+        <span class="nm">${sourceName(u)}</span><span class="spd${cur ? " is-cur" : ""}" data-spd="${i}">${tag}</span>
       </button>`;
     }).join("");
     box.onclick = (e) => {
@@ -310,6 +333,34 @@
     };
   }
 
+  /** 逐个并发测速，边测边填右侧速度（当前源显示其实时速度，不实测） */
+  async function showSourceSpeeds() {
+    const box = $("#srcPicker");
+    if (!box) return;
+    const token = ++probeToken;
+    await Promise.all(srcList.map(async (u, i) => {
+      const cell = box.querySelector(`.spd[data-spd="${i}"]`);
+      if (i === srcIdx) {
+        // 当前源直接用浮标已有的实时速度
+        if (cell) { cell.textContent = emaSpeed > 100 ? fmtKb(emaSpeed / 1024) : "使用中"; }
+        return;
+      }
+      const kbps = await measureSource(u);
+      if (token !== probeToken) return;   // 已关闭/重开，丢弃过期结果
+      const c = box.querySelector(`.spd[data-spd="${i}"]`);
+      if (!c) return;
+      if (kbps < 0) {
+        c.textContent = "—";
+        c.className = "spd bad";
+        c.title = "该源不支持跨域测速，无法获取速度";
+      } else {
+        c.textContent = fmtKb(kbps);
+        c.className = "spd" + (kbps < 20 ? " bad" : "");
+        c.title = "实测下载速度";
+      }
+    }));
+  }
+
   function togglePicker() {
     const box = $("#srcPicker");
     if (!box) return;
@@ -317,11 +368,13 @@
       paintPicker();
       box.hidden = false;
       showControls();
+      showSourceSpeeds();     // 打开即开始测速
     } else {
       box.hidden = true;
+      probeToken++;           // 关闭后使进行中的测速结果失效
     }
   }
-  function hidePicker() { const b = $("#srcPicker"); if (b) b.hidden = true; }
+  function hidePicker() { const b = $("#srcPicker"); if (b) { b.hidden = true; probeToken++; } }
 
 
   /* ── 字幕 ─────────────────────────────────────────────────────────── */
@@ -887,6 +940,90 @@
     video.addEventListener("ended", () => showControls());
   }
 
+  /* ── 全屏手势：左右拖动调进度 · 左半屏上下调亮度 · 右半屏上下调音量 ──
+   * 仅移动端全屏生效。纯视觉亮度用视频滤镜，音量用 video.volume。
+   * 拖动结束若整体是「点击」则切换播放/暂停。 */
+  let brightness = 1;
+  function setBrightness(v) {
+    brightness = Math.max(0.2, Math.min(1, v));
+    video.style.filter = brightness < 0.999 ? `brightness(${brightness})` : "";
+  }
+
+  function bindTouchGestures() {
+    const shell = document.querySelector(".player-shell");
+    if (!shell) return;
+    const H_SWIPE = 40;   // 水平位移超过此值判定为左右拖
+    const V_SWIPE = 40;   // 垂直位移超过此值判定为上下拖
+    let g = null;
+
+    const fmtSigned = (s) => (s >= 0 ? "+" : "-") + fmtTime(Math.abs(s));
+
+    shell.addEventListener("touchstart", (e) => {
+      if (!isFullscreen() || !isMobile()) return;
+      if (e.touches.length !== 1) return;
+      const t = e.touches[0];
+      // 只处理视频画面区域；控件条/浮层/选择器/字幕条上的触摸不触发手势
+      if (e.target.closest("#srcPicker, .ctrlbar, .overlay, .sub-panel, .sub-line")) return;
+      g = {
+        mode: null, x0: t.clientX, y0: t.clientY,
+        w: window.innerWidth, h: window.innerHeight,
+        t0: video.currentTime, dur: video.duration || 0,
+        v0: video.muted ? 0 : video.volume, b0: brightness, moved: false,
+      };
+    }, { passive: true });
+
+    shell.addEventListener("touchmove", (e) => {
+      if (!g || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      const dx = t.clientX - g.x0, dy = t.clientY - g.y0;
+      const ax = Math.abs(dx), ay = Math.abs(dy);
+
+      if (!g.mode) {
+        if (ax < 12 && ay < 12) return;           // 还没到判定阈值
+        if (ax >= ay && ax >= H_SWIPE) g.mode = "seek";
+        else if (ay > ax && ay >= V_SWIPE) g.mode = t.clientX < g.w / 2 ? "bright" : "vol";
+        else return;
+      }
+      g.moved = true;
+      if (e.cancelable) e.preventDefault();       // 阻止页面滚动/回弹
+
+      if (g.mode === "seek") {
+        if (!g.dur) return;
+        // 横向拖满整宽 ≈ ±90 秒
+        const delta = Math.max(-95, Math.min(95, (dx / g.w) * 180));
+        const nt = Math.max(0, Math.min(g.dur, g.t0 + delta));
+        const pct = (nt / g.dur) * 100;
+        $("#seek").value = String(Math.round(pct * 10));
+        $("#seekFill").style.width = pct + "%";
+        $("#tCur").textContent = `${fmtTime(nt)} / ${fmtTime(g.dur)}`;
+        g._nt = nt;
+        showOsd(`${ICON.rewind}<span>${fmtTime(nt)} / ${fmtTime(g.dur)}（${fmtSigned(delta)}s）</span>`, 6000);
+      } else if (g.mode === "bright") {
+        const nb = Math.max(0.2, Math.min(1, g.b0 - (dy / g.h) * 1.1));
+        setBrightness(nb);
+        showOsd(`<span>亮度 ${Math.round(nb * 100)}%</span>`, 6000);
+      } else if (g.mode === "vol") {
+        const nv = Math.max(0, Math.min(1, g.v0 - (dy / g.h) * 1.1));
+        video.volume = nv;
+        if (nv > 0 && video.muted) video.muted = false;
+        syncMuteIcon(); updateVolPop();
+        showOsd(`${nv === 0 ? ICON.mute : ICON.vol}<span>音量 ${Math.round(nv * 100)}%</span>`, 6000);
+      }
+    }, { passive: false });
+
+    const end = () => {
+      if (!g) return;
+      if (g.mode === "seek" && g._nt != null) {
+        try { video.currentTime = g._nt; } catch {}
+      }
+      // 没有明显拖动 → 视为点击切播放/暂停
+      if (!g.moved) togglePlay();
+      g = null;
+    };
+    shell.addEventListener("touchend", end);
+    shell.addEventListener("touchcancel", end);
+  }
+
   /* ── 音量悬浮窗 ───────────────────────────────────────────────────── */
   let volTimer = 0;
   let hoverSuppressUntil = 0;      // 控件条刚恢复时短暂抑制悬停弹窗
@@ -1091,12 +1228,8 @@
       if (!gotoEp(+1)) { hideOverlay(); }
     });
 
-    // 加载失败：先换源，源用尽才报错
+    // 加载失败：不自动换源，直接提示用户手动换源（右上角按钮）
     video.addEventListener("error", () => {
-      if (srcIdx + 1 < srcList.length) {
-        nextSource("该源不可用");
-        return;
-      }
       const e = video.error;
       const map = {
         1: "加载被中止。",
@@ -1104,7 +1237,10 @@
         3: "解码失败，文件可能损坏。",
         4: "浏览器不支持该片源格式（Releases 返回 octet-stream，Safari 常见此问题）。",
       };
-      showError(map[e?.code] || "未知错误。", "片源加载失败");
+      showError(
+        `${map[e?.code] || "未知错误。"} 可点右上角按钮切换片源；若按钮已隐藏，先点一下画面唤出控件或进入全屏后再点右上角按钮换源。`,
+        "片源加载失败"
+      );
     });
 
     // 每 5 秒存一次进度
@@ -1179,6 +1315,8 @@
       if (e.target.closest(".overlay")) return;
       if (e.target.closest(".sub-panel")) return;      // 面板内点击不暂停
       if (e.target.closest(".sub-line")) return;       // 字幕条点击不暂停
+      // 移动端全屏已由触摸手势处理 tap（点击切播放），避免重复触发
+      if (isFullscreen() && isMobile()) return;
       toggleSubPanel(false);                            // 点别处收起面板
       togglePlay();
     });
@@ -1253,6 +1391,7 @@
     bind();
     bindSeek();
     bindFullscreenAutoHide();
+    bindTouchGestures();
     applySubStyle();
     bindSubDrag();
     syncFullIcon();
