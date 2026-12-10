@@ -4,10 +4,10 @@ window.SITE_CONFIG = {
   "tagline": "纯前端动漫站 · 片源托管于 GitHub Releases",
   "repo": "yetanshixin/animation",
 
-  // 备用片源（最优先使用，按数组顺序）。
-  // 每项是一个前缀，实际地址 = 前缀 + GitHub 原始下载链接。
-  // 推荐把国内可达的 EdgeOne 等自建源放这里，它比 pages.dev 快且稳。
-  // 例：部署好 EdgeOne 后把它的地址填进来（结尾带 /）
+  // 备用片源（若将来有国内可达的自建源，可填到这里，按数组顺序最优先）。
+  // 每项是一个前缀，实际地址 = 前缀 + GitHub 原始下载链接（结尾带 /）。
+  // 目前为空：实测 EdgeOne 免费版对大陆 IP 直接 401、pages.dev 被限速，
+  // 均不可用，所以只用下面的内置 GitHub 反代。
   "mirrors": [],
 
   // 内置 GitHub 反代（buildSources 里默认已含，这里不用重复写）。

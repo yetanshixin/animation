@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05050a">
+<title>播放 · 番剧馆</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%237c5cff'/><path d='M32 24v52l42-26z' fill='white'/></svg>">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="page-watch">
+
+<!-- 顶部返回条 -->
+<div class="watch-top">
+  <a class="icon-btn" id="btnBack" href="index.html" aria-label="返回"></a>
+  <div class="now-playing" id="nowPlaying"></div>
+  <button class="icon-btn" id="btnTopDetail" type="button" title="详情"></button>
+</div>
+
+<!-- 播放器 -->
+<div class="wrap">
+  <div class="player-shell">
+    <div class="video-box">
+      <video id="video" playsinline preload="metadata"></video>
+
+      <!-- 自绘字幕层：支持拖动位置 + 自定义样式 -->
+      <div class="sub-layer" id="subLayer" hidden>
+        <div class="sub-line" id="subLine"></div>
+      </div>
+
+      <!-- 字幕设置面板 -->
+      <div class="sub-panel" id="subPanel" hidden></div>
+
+      <!-- 操作提示（音量/倍速/快进等键盘反馈） -->
+      <div class="osd" id="osd" hidden></div>
+
+      <div class="overlay" id="ovLoading">
+        <div>
+          <div class="spinner"></div>
+          <p>正在加载片源...</p>
+        </div>
+      </div>
+
+      <div class="overlay" id="ovError">
+        <div>
+          <div class="err-ico" id="ovErrIco"></div>
+          <h3 id="ovErrTitle">片源加载失败</h3>
+          <p id="ovErrMsg">GitHub Releases 的响应可能不被浏览器直接播放（常见于 Safari）。可复制下面直链到本地播放器，或用直链按钮打开。</p>
+          <code id="ovErrUrl"></code>
+          <div class="overlay-actions">
+            <button class="btn btn-primary" id="btnRetry" type="button">重试</button>
+            <a class="btn btn-ghost" id="btnOpenRaw" target="_blank" rel="noopener">用直链打开</a>
+            <button class="btn btn-ghost" id="btnCopy" type="button">复制直链</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 自绘控件条 -->
+    <div style="padding:14px clamp(14px,4vw,40px) 18px">
+      <div class="ctrlbar">
+        <button class="mini-btn" id="bPrev" type="button" title="上一集"></button>
+        <button class="mini-btn primary" id="bPlay" type="button" title="播放/暂停"></button>
+        <button class="mini-btn" id="bNext" type="button" title="下一集"></button>
+
+        <div class="seek">
+          <span class="buf" id="seekBuf"></span>
+          <span class="fill" id="seekFill"></span>
+          <input type="range" id="seek" min="0" max="1000" value="0" step="1" aria-label="进度">
+        </div>
+
+        <span class="time" id="tCur">0:00 / 0:00</span>
+
+        <button class="mini-btn" id="bBack10" type="button" title="后退 10 秒"></button>
+        <button class="mini-btn" id="bFwd10" type="button" title="前进 10 秒"></button>
+        <span class="vol-wrap" id="volWrap">
+          <button class="mini-btn" id="bMute" type="button" title="静音"></button>
+          <div class="vol-pop" id="volPop" hidden>
+            <input type="range" id="volRange" min="0" max="100" value="100" aria-label="音量">
+            <span class="vol-val" id="volVal">100</span>
+          </div>
+        </span>
+        <span class="sub-pick" id="subPick" hidden></span>
+        <span class="speed-wrap" id="speedWrap">
+          <button class="speed-pill" id="bSpeed" type="button">1.0x</button>
+          <div class="speed-pop" id="speedPop" hidden></div>
+        </span>
+        <button class="mini-btn" id="bFull" type="button" title="全屏"></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 剧集信息 + 选集 -->
+<main class="wrap watch-main">
+  <div class="ep-head">
+    <div>
+      <h1 id="animeTitle"></h1>
+      <div class="ep-sub" id="animeSub" style="color:var(--text-dim);font-size:14px"></div>
+    </div>
+    <div class="ep-toolbar">
+      <a class="btn btn-ghost" id="linkDetail"><span></span></a>
+    </div>
+  </div>
+
+  <div class="ep-desc" id="epDesc"></div>
+
+  <div class="fallback" id="fallbackBox">
+    <span id="fbIcon"></span>
+    <span>若播放器无响应，请用直链打开或复制到本地播放器：</span>
+    <button class="btn btn-ghost" id="fbCopy" type="button" style="min-height:36px;padding:0 14px">复制直链</button>
+    <a class="btn btn-ghost" id="fbOpen" target="_blank" rel="noopener" style="min-height:36px;padding:0 14px">打开</a>
+    <code id="fbUrl"></code>
+  </div>
+
+  <section class="eps-panel">
+    <div class="eps-panel-head">
+      <h2>选集</h2>
+      <div class="legend">
+        <i style="background:var(--ok)"></i>已看
+        <i style="background:var(--brand)" style="margin-left:10px"></i>当前
+      </div>
+    </div>
+    <div class="season-tabs" id="seasonTabs"></div>
+    <div class="eps-grid" id="epsGrid"></div>
+  </section>
+
+  <div class="section-head">
+    <h2>相关推荐</h2>
+    <span class="rule"></span>
+  </div>
+    <div class="grid" id="relatedGrid"></div>
+</main>
+
+<!-- 快捷键提示 -->
+<div class="kbd-hint" id="kbdHint">
+  <span><b>空格</b> 播放/暂停</span>
+  <span><b>← →</b> 快退/快进 10s</span>
+  <span><b>↑ ↓</b> 音量</span>
+  <span><b>F</b> 全屏</span>
+  <span><b>M</b> 静音</span>
+  <span><b>N</b> 下一集</span>
+  <span><b>?</b> 关闭</span>
+</div>
+
+<script src="data/site.js"></script>
+<script src="data/animes/index.js"></script>
+<script src="js/common.js"></script>
+<script src="js/validate.js"></script>
+<script src="js/watch.js"></script>
+</body>
+</html>

@@ -95,17 +95,28 @@
   }
 
   /* ── 多源自动切换 ───────────────────────────────────────────────────
-   * pages.dev 在国内被解析到洛杉矶机房，实测 0~30 KB/s，视频必然转圈；
-   * GitHub 第三方反代能跑 100~400 KB/s。浏览器无法对同一域名换 IP，
-   * 所以策略是：主源若在 WATCHDOG 毫秒内没拿到可播放状态，就换下一个源。
-   * 一旦某个源成功播放，本次会话记住它（SOURCE_KEY），下次优先用。
+   * pages.dev 在国内被解析到洛杉矶机房（0~30 KB/s），GitHub 反代能跑 100~600 KB/s。
+   *
+   * 切源判据不再用"固定秒数"，而是看"有没有真实下载进度"：
+   *   · 只要还在下载（progress 事件持续触发 / 缓冲在增长）就一直等，
+   *     避免长片中途加载、拖动进度时被误判成"卡死"而跳源；
+   *   · 只有"连续一段时间零进度"才换下一个源：
+   *       片头冷启动  START_GRACE 秒（较短，源死了早点换）；
+   *       正片中途/拖动  STALL_LIMIT 秒（较长，给大文件留足缓冲时间）。
+   *   · 成功播放的源记入 localStorage，下次优先用。
    */
   const SOURCE_KEY = "animehub:goodsource:v1";
-  const WATCHDOG = 6000;      // 单源等待上限
+  const START_GRACE = 12000;   // 片头：连续 12 秒没有任何数据才换源
+  const STALL_LIMIT = 25000;   // 中途/拖动：连续 25 秒没有进度才换源
   let srcList = [];
   let srcIdx = 0;
-  let watchdogTimer = null;
   let srcSwitched = false;
+  let phase = "startup";        // startup → playing（播放过一次后进入 playing）
+  let lastProgressAt = Date.now();
+  let monitorTimer = null;
+
+  // 任何"有数据"的信号都调用它，重置计时
+  function markProgress() { lastProgressAt = Date.now(); }
 
   function rememberSource(url) {
     try { localStorage.setItem(SOURCE_KEY, url); } catch {}
@@ -121,6 +132,7 @@
     srcList = preferredFirst(list.filter(Boolean));
     srcIdx = 0;
     srcSwitched = false;
+    phase = "startup";
     if (!srcList.length) {
       showError("没有可用的片源地址。", "片源缺失");
       return;
@@ -128,36 +140,33 @@
     attachSource(srcList[0]);
   }
 
+  function startMonitor() {
+    clearInterval(monitorTimer);
+    monitorTimer = setInterval(() => {
+      if (!srcList.length) return;
+      // 正在顺畅播放且有足够缓冲 → 视为有进度，不换源
+      if (!video.paused && video.readyState >= 3) { lastProgressAt = Date.now(); return; }
+      const limit = phase === "startup" ? START_GRACE : STALL_LIMIT;
+      if (Date.now() - lastProgressAt >= limit) {
+        if (srcIdx + 1 < srcList.length) {
+          nextSource("长时间无数据");
+        } else {
+          lastProgressAt = Date.now(); // 已无备用源，避免重复弹错
+        }
+      }
+    }, 1000);
+  }
+
   function attachSource(url) {
-    clearTimeout(watchdogTimer);
     hideOverlay();
     showLoading();
     video.src = url;
     video.load();
-
-    // 6 秒还没 canplay，判定该源太慢，换下一个
-    watchdogTimer = setTimeout(() => {
-      if (video.readyState >= 2) return;   // HAVE_CURRENT_DATA，够播
-      nextSource("源响应太慢");
-    }, WATCHDOG);
+    lastProgressAt = Date.now();
+    startMonitor();
   }
-
-  /* 拖动进度后卡住（代理偶发返回 0 字节）→ 自动换源重试 */
-  let seekGuard = null;
-  function armSeekGuard() {
-    clearTimeout(seekGuard);
-    seekGuard = setTimeout(() => {
-      if (video.seeking || video.readyState >= 2) return;
-      if (srcIdx + 1 < srcList.length) {
-        nextSource("跳转后无响应");
-      }
-    }, 5000);
-  }
-  video.addEventListener("seeking", armSeekGuard);
-  video.addEventListener("seeked", () => clearTimeout(seekGuard));
 
   function nextSource(reason) {
-    clearTimeout(watchdogTimer);
     if (srcIdx + 1 >= srcList.length) {
       if (!srcSwitched) {
         showError(
@@ -867,20 +876,24 @@
       if (video.duration) Store.setPos(state.anime.id, state.ep, video.currentTime, video.duration);
     });
     video.addEventListener("timeupdate", updateProgress);
-    video.addEventListener("progress", updateProgress);
+    video.addEventListener("progress", () => { markProgress(); updateProgress(); });
     video.addEventListener("loadedmetadata", () => {
-      hideOverlay(); updateProgress();
+      hideOverlay(); markProgress(); updateProgress();
       // 记住时长
       Store.setPos(state.anime.id, state.ep, video.currentTime, video.duration);
     });
+    video.addEventListener("loadeddata", markProgress);
     video.addEventListener("waiting", showLoading);
     video.addEventListener("playing", () => {
       hideOverlay();
+      phase = "playing";        // 播放成功过 → 之后用较长的中途阈值
+      markProgress();
       // 这个源能正常播，记住它
       if (video.currentSrc) rememberSource(video.currentSrc);
-      clearTimeout(watchdogTimer);
     });
-    video.addEventListener("canplay", () => { hideOverlay(); clearTimeout(watchdogTimer); });
+    video.addEventListener("canplay", () => { hideOverlay(); markProgress(); });
+    video.addEventListener("seeked", markProgress);
+    video.addEventListener("seeking", markProgress);
 
     video.addEventListener("ended", () => {
       Store.markDone(state.anime.id, state.ep);
@@ -913,6 +926,7 @@
     // 离开页面时存一次
     window.addEventListener("pagehide", () => {
       if (video.duration) Store.setPos(state.anime.id, state.ep, video.currentTime, video.duration);
+      clearInterval(monitorTimer);
     });
 
     // 快捷键

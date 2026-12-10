@@ -50,8 +50,9 @@ const AH = (() => {
    * 实测只有 0~30 KB/s，视频必然转圈；而 GitHub 第三方反代能跑 100~400 KB/s。
    * 浏览器无法对同一域名换 IP（证书只签 *.pages.dev），所以只能换"源"。
    *
-   * 顺序（越前越快，实测依据见 README）：自建 mirrors（含 EdgeOne）→
-   *   GitHub 反代 → pages.dev 自建代理（慢，靠后）→ Releases 原链（兜底）
+   * 顺序（越前越快，实测依据见 README）：GitHub 反代 → pages.dev 自建代理
+   *   （慢，靠后）→ Releases 原链（兜底）；若 site.js 配了 mirrors（如可用的
+   *   自建源）则排最前。
    */
   const GH_PROXIES = [
     "https://gh-proxy.com/",
