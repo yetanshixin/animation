@@ -95,11 +95,10 @@
    * pages.dev 在国内被解析到洛杉矶机房（0~30 KB/s），GitHub 反代能跑 100~600 KB/s。
    *
    * 策略：
-   *   1. 直接播放记忆源/首选源，不做并发竞速。
-   *   2. 不因「慢 / 超时无数据」自动切换——交给用户手动切源（右上角浮标）。
-   *   3. 唯一例外：当前源「报错无法播放」时降级到下一个候选源，避免卡死。
+   *   1. 每次刷新都按默认顺序（gh-proxy 在前）播放首选源，不记忆上次用过的源。
+   *   2. 不因「慢 / 超时无数据」自动切换——交给用户手动切源（右上角按钮）。
+   *   3. 当前源报错播不了时不自动切换，提示用户手动换源。
    */
-  const SOURCE_KEY = "animehub:goodsource:v1";
   let srcList = [];
   let srcIdx = 0;
   let curLabel = "";            // 当前源短名
@@ -119,26 +118,17 @@
     } catch { return "片源"; }
   }
 
-  function rememberSource(url) {
-    try { localStorage.setItem(SOURCE_KEY, url); } catch {}
-  }
-  function preferredFirst(list) {
-    let pref = "";
-    try { pref = localStorage.getItem(SOURCE_KEY) || ""; } catch {}
-    if (!pref || !list.includes(pref)) return list.slice();
-    return [pref, ...list.filter((u) => u !== pref)];
-  }
-
   async function startSources(list, ep) {
-    const all = preferredFirst(list.filter(Boolean));
+    // 不记忆上次使用的源：每次刷新都按 buildSources 默认顺序（gh-proxy 在前）
+    const all = list.filter(Boolean);
     srcList = all;
     srcIdx = 0;
-    manualPinned = false;       // 换集时重置手动选择
+    manualPinned = false;
     if (!all.length) {
       showError("没有可用的片源地址。", "片源缺失");
       return;
     }
-    // 直接播放记忆源/首选源；不自动竞速、不因慢自动切，全靠用户手动切源
+    // 直接播放首选源；不自动竞速、不因慢自动切，全靠用户手动切源
     attachSource(all[0]);
   }
 
@@ -1216,7 +1206,6 @@
     $("#bFull").onclick = toggleFull;
     $("#btnRetry").onclick = () => {
       hideOverlay();
-      try { localStorage.removeItem(SOURCE_KEY); } catch {}
       loadEpisode(state.ep);
       video.play().catch(() => {});
     };
@@ -1261,11 +1250,7 @@
       Store.setPos(state.anime.id, state.ep, video.currentTime, video.duration);
     });
     video.addEventListener("waiting", showLoading);
-    video.addEventListener("playing", () => {
-      hideOverlay();
-      // 这个源能正常播，记住它
-      if (video.currentSrc) rememberSource(video.currentSrc);
-    });
+    video.addEventListener("playing", hideOverlay);
     video.addEventListener("canplay", hideOverlay);
 
     video.addEventListener("ended", () => {
