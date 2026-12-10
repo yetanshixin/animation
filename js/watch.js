@@ -91,33 +91,20 @@
     history.replaceState(null, "", `watch.html?id=${encodeURIComponent(a.id)}&ep=${ep}`);
   }
 
-  /* ── 多源自动切换 + 并发竞速 + 手动选源 ──────────────────────────────
+  /* ── 多源 + 手动选源 ───────────────────────────────────────────────
    * pages.dev 在国内被解析到洛杉矶机房（0~30 KB/s），GitHub 反代能跑 100~600 KB/s。
    *
-   * 开播流程：
-   *   1. 并发竞速：同时探测所有源的「首包」速度（Range:0-255KB），
-   *      最快返回数据的源直接用它（有记忆源时仍优先试记忆源，但它若在
-   *      RACE_TIMEOUT 内没首包，立刻被更快的源取代）。
-   *   2. 播放中看「有没有真实下载进度」，只有连续零进度才换源：
-   *        片头 START_GRACE=12s，中途/拖动 STALL_LIMIT=25s。
-   *   3. 右下角浮标显示当前源与速度，点开可手动换源。
+   * 策略：
+   *   1. 直接播放记忆源/首选源，不做并发竞速。
+   *   2. 不因「慢 / 超时无数据」自动切换——交给用户手动切源（右上角浮标）。
+   *   3. 唯一例外：当前源「报错无法播放」时降级到下一个候选源，避免卡死。
    */
   const SOURCE_KEY = "animehub:goodsource:v1";
-  const START_GRACE = 12000;
-  const STALL_LIMIT = 25000;
-  const RACE_TIMEOUT = 4000;    // 竞速时单源最多等首包多久
-  const RACE_BYTES = 262144;    // 竞速探测读多少字节（256KB）
   let srcList = [];
   let srcIdx = 0;
-  let srcSwitched = false;
-  let phase = "startup";
-  let lastProgressAt = Date.now();
-  let monitorTimer = null;
   let curLabel = "";            // 当前源短名
   let speedTimer = null;        // 浮标刷新计时器
-  let manualPinned = false;     // 用户手动选过源 → 不再因"慢"自动切走
-
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  let manualPinned = false;     // 用户手动选过源 → 记住选择
 
   // 从 URL 里取出能让人看懂的源名
   function sourceName(u) {
@@ -132,9 +119,6 @@
     } catch { return "片源"; }
   }
 
-  // 任何"有数据"的信号都调用它，重置卡死计时
-  function markProgress() { lastProgressAt = Date.now(); }
-
   function rememberSource(url) {
     try { localStorage.setItem(SOURCE_KEY, url); } catch {}
   }
@@ -145,111 +129,20 @@
     return [pref, ...list.filter((u) => u !== pref)];
   }
 
-  /** 探测单个源：读首个 chunk 的到达耗时，返回 {url, ms, kbps} 或 null */
-  async function probeSource(url, timeout = RACE_TIMEOUT) {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), timeout);
-    const t0 = performance.now();
-    try {
-      const res = await fetch(url, {
-        headers: { Range: `bytes=0-${RACE_BYTES - 1}` },
-        signal: ctrl.signal,
-        cache: "no-store",
-      });
-      if (!res.ok && res.status !== 206) return null;
-      const reader = res.body.getReader();
-      let got = 0;
-      while (got < 65536) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        got += value.length;
-        if (got >= 65536) break;
-      }
-      try { reader.cancel(); } catch {}
-      const ms = performance.now() - t0;
-      if (got <= 0) return null;
-      return { url, ms, kbps: got / Math.max(ms, 1) };
-    } catch {
-      return null;
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
-  /** 竞速：返回排好序的可用源（最快的在前）；全部失败则原样返回 */
-  async function raceSources(list) {
-    const probes = await Promise.all(list.map((u) => probeSource(u)));
-    const ok = probes.filter(Boolean).sort((a, b) => a.kbps - b.kbps);
-    if (!ok.length) return { ranked: list.slice(), fastest: list[0] };
-    const ranked = ok.map((p) => p.url);
-    // 其余没测出的源接在后面兜底
-    list.forEach((u) => { if (!ranked.includes(u)) ranked.push(u); });
-    return { ranked, fastest: ranked[0], speeds: ok };
-  }
-
   async function startSources(list, ep) {
     const all = preferredFirst(list.filter(Boolean));
     srcList = all;
     srcIdx = 0;
-    srcSwitched = false;
     manualPinned = false;       // 换集时重置手动选择
-    phase = "startup";
     if (!all.length) {
       showError("没有可用的片源地址。", "片源缺失");
       return;
     }
-    // 先播放记忆源/首选源，同时后台竞速；若竞速发现更快的再平滑切换
+    // 直接播放记忆源/首选源；不自动竞速、不因慢自动切，全靠用户手动切源
     attachSource(all[0]);
-    if (all.length > 1) autoRace(all);
   }
 
-  async function autoRace(all) {
-    let result;
-    try { result = await raceSources(all); } catch { return; }
-    if (!result.speeds || !result.speeds.length) return;
-    const fastest = result.fastest;
-    const current = srcList[srcIdx];
-    if (fastest === current) {
-      // 当前源就是最快的，只更新候选顺序
-      srcList = result.ranked;
-      srcIdx = 0;
-      return;
-    }
-    // 当前源还没开始出画面，且明显更慢 → 切到最快源
-    const curProbe = result.speeds.find((s) => s.url === current);
-    const fastProbe = result.speeds.find((s) => s.url === fastest);
-    const curSlow = !curProbe || (fastProbe && curProbe.kbps < fastProbe.kbps * 0.5);
-    if (video.readyState < 2 && curSlow) {
-      srcList = result.ranked;
-      srcIdx = 0;
-      console.info(`[race] ${sourceName(fastest)} 更快，切换`);
-      attachSource(fastest);
-    } else {
-      srcList = result.ranked;
-      srcIdx = Math.max(0, srcList.indexOf(current));
-    }
-  }
-
-  function startMonitor() {
-    clearInterval(monitorTimer);
-    monitorTimer = setInterval(() => {
-      if (!srcList.length) return;
-      // 正在顺畅播放且有足够缓冲 → 视为有进度，不换源
-      if (!video.paused && video.readyState >= 3) { lastProgressAt = Date.now(); return; }
-      const limit = phase === "startup" ? START_GRACE : STALL_LIMIT;
-      if (Date.now() - lastProgressAt >= limit) {
-        // 用户手动选过源：除非彻底无数据很久，否则不自动切（尊重选择）
-        if (manualPinned && Date.now() - lastProgressAt < STALL_LIMIT * 2) {
-          return;
-        }
-        if (srcIdx + 1 < srcList.length) {
-          nextSource("长时间无数据");
-        } else {
-          lastProgressAt = Date.now(); // 已无备用源，避免重复弹错
-        }
-      }
-    }, 1000);
-  }
+  /** 超时自动切换监视器已移除：即使长时间无数据也不再自动换源 */
 
   function attachSource(url) {
     hideOverlay();
@@ -257,8 +150,6 @@
     curLabel = sourceName(url);
     video.src = url;
     video.load();
-    lastProgressAt = Date.now();
-    startMonitor();
     // HEAD 拿文件大小（用于把缓冲增长换算成速度），换源时清零重算
     curBytes = 0; emaSpeed = 0;
     fetchContentLength(url);
@@ -266,18 +157,16 @@
     paintBadge();
   }
 
+  /** 仅用于「当前源报错无法播放」时降级到下一个候选源；不参与超时自动切换 */
   function nextSource(reason) {
     if (srcIdx + 1 >= srcList.length) {
-      if (!srcSwitched) {
-        showError(
-          `所有备用源都没能及时响应（${reason}）。可复制直链到本地播放器，或稍后重试。`,
-          "片源加载超时"
-        );
-      }
+      showError(
+        `当前源无法播放（${reason}），也没有可用的备用源。可点右上角换源，或复制直链到本地播放器。`,
+        "片源加载失败"
+      );
       return;
     }
     srcIdx += 1;
-    srcSwitched = true;
     const next = srcList[srcIdx];
     console.info(`[source] ${reason}，切换到 ${next}`);
     const t = video.currentTime;
@@ -295,8 +184,7 @@
     const i = srcList.indexOf(url);
     if (i < 0 || i === srcIdx) return;
     srcIdx = i;
-    srcSwitched = true;
-    manualPinned = true;          // 用户手动选定 → 之后不因"慢"自动切走
+    manualPinned = true;          // 用户手动选定 → 记住选择
     const t = video.currentTime;
     attachSource(url);
     if (t > 1) {
@@ -1183,24 +1071,19 @@
       if (video.duration) Store.setPos(state.anime.id, state.ep, video.currentTime, video.duration);
     });
     video.addEventListener("timeupdate", updateProgress);
-    video.addEventListener("progress", () => { markProgress(); updateProgress(); });
+    video.addEventListener("progress", updateProgress);
     video.addEventListener("loadedmetadata", () => {
-      hideOverlay(); markProgress(); updateProgress();
+      hideOverlay(); updateProgress();
       // 记住时长
       Store.setPos(state.anime.id, state.ep, video.currentTime, video.duration);
     });
-    video.addEventListener("loadeddata", markProgress);
     video.addEventListener("waiting", showLoading);
     video.addEventListener("playing", () => {
       hideOverlay();
-      phase = "playing";        // 播放成功过 → 之后用较长的中途阈值
-      markProgress();
       // 这个源能正常播，记住它
       if (video.currentSrc) rememberSource(video.currentSrc);
     });
-    video.addEventListener("canplay", () => { hideOverlay(); markProgress(); });
-    video.addEventListener("seeked", markProgress);
-    video.addEventListener("seeking", markProgress);
+    video.addEventListener("canplay", hideOverlay);
 
     video.addEventListener("ended", () => {
       Store.markDone(state.anime.id, state.ep);
@@ -1233,7 +1116,6 @@
     // 离开页面时存一次
     window.addEventListener("pagehide", () => {
       if (video.duration) Store.setPos(state.anime.id, state.ep, video.currentTime, video.duration);
-      clearInterval(monitorTimer);
     });
 
     // 快捷键
