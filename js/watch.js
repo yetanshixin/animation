@@ -1010,6 +1010,8 @@
     const LONGPRESS_MS = 400;
     let g = null;
     let lpTimer = 0;
+    let lastTapAt = 0;      // 上次 tap 时间戳（双击检测）
+    let dblTapTimer = 0;
 
     const fmtSigned = (s) => (s >= 0 ? "+" : "-") + fmtTime(Math.abs(s));
 
@@ -1100,7 +1102,19 @@
       if (g.mode === "seek" && g._nt != null) {
         try { video.currentTime = g._nt; } catch {}
       }
-      // 移动端点击不暂停（不调用 togglePlay）
+      // 移动端全屏：双击 = 暂停/继续（单击仍不暂停）
+      if (!g.moved && !g.mode && isFullscreen()) {
+        const now = performance.now();
+        if (lastTapAt && now - lastTapAt < 300) {
+          lastTapAt = 0;
+          clearTimeout(dblTapTimer);
+          togglePlay();
+        } else {
+          lastTapAt = now;
+          clearTimeout(dblTapTimer);
+          dblTapTimer = setTimeout(() => { lastTapAt = 0; }, 300);
+        }
+      }
       g = null;
     };
     shell.addEventListener("touchend", end);
