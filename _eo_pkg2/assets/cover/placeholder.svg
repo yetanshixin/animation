@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 840" width="600" height="840">
-  <rect width="600" height="840" fill="#14141e"/>
-  <g fill="#2a2a3c"><circle cx="300" cy="360" r="120"/></g>
-  <path d="M262 316v88l76-44z" fill="#7c5cff"/>
-  <text x="300" y="545" text-anchor="middle" font-family="system-ui,'PingFang SC',sans-serif" font-size="26" font-weight="700" fill="#6b6b80">NO POSTER</text>
-</svg>

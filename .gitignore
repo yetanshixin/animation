@@ -31,3 +31,9 @@ _transcode_hero.log
 _transcode_aya.log
 _up_aya.log
 _up_hero.log
+
+# 临时打包/构建产物
+_eo_pkg*/
+animehub-edgeone.zip
+_api_body.json
+_push2.py
