@@ -134,12 +134,59 @@
 
   /** 超时自动切换监视器已移除：即使长时间无数据也不再自动换源 */
 
+  /* ── 起播超时自动重试同源 ────────────────────────────────────────
+   * "无限加载"常见成因：单次连接卡死（TCP/代理握手挂住），换源反而更慢。
+   * 这里在起播阶段加超时：超过 START_TIMEOUT 仍无可播放数据 → 用同一 URL
+   * 重新 load()（最多 RETRY_MAX 次）。多数卡死一次重试就能恢复。 */
+  const START_TIMEOUT = 12000;   // 起播等待上限（毫秒）
+  const RETRY_MAX = 2;           // 同源最多重试次数
+  let startTimer = 0;
+  let retryCount = 0;
+  let curSrcUrl = "";
+
+  function clearStartTimer() {
+    clearTimeout(startTimer);
+    startTimer = 0;
+  }
+
+  function armStartTimer() {
+    clearStartTimer();
+    startTimer = setTimeout(() => {
+      if (video.readyState >= 2) return;          // 已可播放，不用重试
+      if (retryCount >= RETRY_MAX) {
+        // 重试也失败：提示用户手动换源
+        showError(
+          `当前源多次尝试仍无法起播。可点右上角按钮切换其他片源，或复制直链到本地播放器。`,
+          "片源加载超时"
+        );
+        return;
+      }
+      retryCount += 1;
+      console.info(`[retry] 起播超时，同源重试第 ${retryCount} 次`);
+      // 同源重试：保留当前进度，重新 load
+      const t = video.currentTime;
+      video.load();
+      if (t > 1) {
+        video.addEventListener("loadedmetadata", function once() {
+          video.removeEventListener("loadedmetadata", once);
+          try { video.currentTime = t; } catch {}
+        });
+      }
+      video.play().catch(() => {});
+      armStartTimer();                            // 继续计时，最多 RETRY_MAX 次
+    }, START_TIMEOUT);
+  }
+
   function attachSource(url) {
     hideOverlay();
     showLoading();
     curLabel = sourceName(url);
+    curSrcUrl = url;
+    retryCount = 0;              // 换源/换集重置重试计数
     video.src = url;
     video.load();
+    video.play().catch(() => {});
+    armStartTimer();             // 起播超时监控
     // HEAD 拿文件大小（用于把缓冲增长换算成速度），换源时清零重算
     curBytes = 0; emaSpeed = 0;
     fetchContentLength(url);
@@ -1249,9 +1296,11 @@
       // 记住时长
       Store.setPos(state.anime.id, state.ep, video.currentTime, video.duration);
     });
-    video.addEventListener("waiting", showLoading);
-    video.addEventListener("playing", hideOverlay);
-    video.addEventListener("canplay", hideOverlay);
+        video.addEventListener("waiting", showLoading);
+    video.addEventListener("playing", () => { clearStartTimer(); hideOverlay(); });
+    video.addEventListener("canplay", () => { clearStartTimer(); hideOverlay(); });
+    // 已能播放 → 停掉起播重试计时器
+    video.addEventListener("canplaythrough", clearStartTimer);
 
     video.addEventListener("ended", () => {
       Store.markDone(state.anime.id, state.ep);
@@ -1259,9 +1308,21 @@
       if (!gotoEp(+1)) { hideOverlay(); }
     });
 
-    // 加载失败：不自动换源，直接提示用户手动换源（右上角按钮）
+    // 加载失败：网络类错误(MEDIA_ERR_NETWORK)先同源重试；格式/解码错误直接提示换源
     video.addEventListener("error", () => {
       const e = video.error;
+      const code = e?.code;
+      // code 2 = 网络错误：可能是一次连接失败，先同源重试
+      if (code === 2 && retryCount < RETRY_MAX) {
+        clearStartTimer();
+        retryCount += 1;
+        console.info(`[retry] 网络错误，同源重试第 ${retryCount} 次`);
+        video.load();
+        video.play().catch(() => {});
+        armStartTimer();
+        return;
+      }
+      clearStartTimer();
       const map = {
         1: "加载被中止。",
         2: "网络错误，无法读取片源。",
@@ -1269,7 +1330,7 @@
         4: "浏览器不支持该片源格式（Releases 返回 octet-stream，Safari 常见此问题）。",
       };
       showError(
-        `${map[e?.code] || "未知错误。"} 可点右上角按钮切换片源；若按钮已隐藏，先点一下画面唤出控件或进入全屏后再点右上角按钮换源。`,
+        `${map[code] || "未知错误。"} 可点右上角按钮切换片源；若按钮已隐藏，先点一下画面唤出控件或进入全屏后再点右上角按钮换源。`,
         "片源加载失败"
       );
     });
