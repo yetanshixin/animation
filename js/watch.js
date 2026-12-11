@@ -16,6 +16,9 @@
     dragging: false,
     speeds: [0.5, 0.75, 1, 1.25, 1.5, 2],
     speedIdx: 2,
+    subList: [],     // 当前集可用字幕 [{src,label,lang}]
+    subOn: false,
+    subIndex: 0,     // 当前选中的字幕轨
   };
 
   /* ── 取参数 ───────────────────────────────────────────────────────── */
@@ -555,6 +558,7 @@
     if (item && item.sub) list = [{ src: item.sub, label: "中文", lang: "zh" }];
     state.subList = list;
     state.subOn = list.length > 0;
+    state.subIndex = recallSubLang(list);
 
     list.forEach((s, i) => {
       const track = document.createElement("track");
@@ -574,10 +578,7 @@
 
     // 关键：hidden 模式下浏览器不画字幕，但 activeCues 照常更新 → 我们自绘
     const turnOn = () => {
-      const tracks = video.textTracks;
-      for (let i = 0; i < tracks.length; i++) {
-        tracks[i].mode = state.subOn ? "hidden" : "disabled";
-      }
+      applyTrackMode();
       startSubRender();
     };
     video.addEventListener("loadedmetadata", turnOn, { once: true });
@@ -588,6 +589,35 @@
     paintSubPicker(list);
   }
 
+  /* ── 字幕轨切换 ───────────────────────────────────────────────────── */
+  const SUB_LANG_KEY = "animehub:sublang:v1";
+
+  /** 只把选中的那条 track 设为 hidden（自绘），其余 disabled */
+  function applyTrackMode() {
+    const tracks = video.textTracks;
+    for (let i = 0; i < tracks.length; i++) {
+      tracks[i].mode = (state.subOn && i === state.subIndex) ? "hidden" : "disabled";
+    }
+    if (!state.subOn) {
+      const layer = $("#subLayer");
+      if (layer) layer.hidden = true;
+    }
+  }
+
+  function rememberSubLang(label) {
+    try { localStorage.setItem(SUB_LANG_KEY, label || ""); } catch {}
+  }
+
+  /** 按上次记住的 label 找回席位（不同番字幕条数不同，存 label 比存索引稳） */
+  function recallSubLang(list) {
+    try {
+      const want = localStorage.getItem(SUB_LANG_KEY);
+      if (!want) return 0;
+      const i = list.findIndex((s) => s.label === want);
+      return i >= 0 ? i : 0;
+    } catch { return 0; }
+  }
+
   /* ── 字幕语言选择器 ───────────────────────────────────────────────── */
   function paintSubPicker(list) {
     const box = $("#subPick");
@@ -596,17 +626,24 @@
     if (!list.length) { box.hidden = true; return; }
     box.hidden = false;
 
-    const multi = list.length > 1;
+    const cur = list[state.subIndex] || list[0];
     box.innerHTML = `<button class="sub-btn" type="button" id="subToggle" title="字幕开关">
-        ${ICON.sub}<span>${esc(list[0].label)}</span></button>
+        ${ICON.sub}<span>${esc(cur.label)}</span></button>
       <button class="sub-btn sub-gear" type="button" id="subGear" title="字幕设置">${ICON.gear}</button>`;
+
+    const syncToggle = () => {
+      $("#subToggle").classList.toggle("off", !state.subOn);
+      $("#subToggle span").textContent = state.subOn
+        ? (list[state.subIndex] || list[0]).label
+        : "字幕关闭";
+    };
+    syncToggle();
 
     $("#subToggle").onclick = (e) => {
       e.stopPropagation();
       state.subOn = !state.subOn;
-      video.textTracks[0] && (video.textTracks[0].mode = state.subOn ? "hidden" : "disabled");
-      $("#subToggle").classList.toggle("off", !state.subOn);
-      if (!state.subOn) $("#subLayer").hidden = true;
+      applyTrackMode();
+      syncToggle();
     };
 
     $("#subGear").onclick = (e) => { e.stopPropagation(); toggleSubPanel(); };
@@ -637,11 +674,19 @@
   function paintSubPanel() {
     const p = $("#subPanel");
     const s = SubStyle.read();
+    const list = state.subList || [];
+    const langRow = list.length > 1 ? `
+      <div class="sub-row sub-lang"><label>字幕语言</label>
+        <div class="lang-opts">
+          ${list.map((x, i) => `<button class="lang-btn${i === state.subIndex ? " cur" : ""}"
+            type="button" data-lang-i="${i}">${esc(x.label)}</button>`).join("")}
+        </div>
+      </div>` : "";
     p.innerHTML = `
       <div class="sub-panel-head">
         <b>字幕设置</b>
         <button class="sub-reset" type="button" id="subReset">恢复默认</button>
-      </div>
+      </div>${langRow}
       <div class="sub-row"><label>字号</label>
         <input type="range" id="stSize" min="12" max="60" step="1" value="${s.size}">
         <span class="val" id="vSize">${s.size}</span></div>
@@ -689,6 +734,20 @@
 
     $("#stColor").addEventListener("input", (e) => SubStyle.write({ color: e.target.value }));
     $("#stStroke").addEventListener("input", (e) => SubStyle.write({ stroke: e.target.value }));
+
+    // 字幕语言切换：只换选中的 track，不动样式
+    p.querySelectorAll("[data-lang-i]").forEach((btn) => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        state.subIndex = Number(btn.dataset.langI);
+        state.subOn = true;
+        applyTrackMode();
+        rememberSubLang(state.subList[state.subIndex]?.label || "");
+        paintSubPicker(state.subList);
+        paintSubPanel();
+      };
+    });
+
     $("#subReset").onclick = () => { SubStyle.reset(); paintSubPanel(); };
   }
 

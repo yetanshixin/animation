@@ -52,7 +52,7 @@ def check_ffmpeg():
 
 
 def probe(path):
-    """返回 (时长秒, 视频编码, 宽, 高)"""
+    """返回 (时长秒, 视频编码, 宽, 高, 是否HDR)"""
     out = subprocess.run([FFMPEG, "-hide_banner", "-i", str(path)],
                          capture_output=True, encoding="utf-8", errors="replace").stderr
     dur = 0
@@ -63,7 +63,9 @@ def probe(path):
     vm = re.search(r"Video:\s*([a-zA-Z0-9_]+).*?(\d{2,5})x(\d{2,5})", out)
     if vm:
         codec, w, h = vm.group(1).lower(), int(vm.group(2)), int(vm.group(3))
-    return dur, codec, w, h
+    # HDR 源（PQ / HLG / bt2020）转 8bit SDR 必须 tonemap，否则画面发灰发暗
+    hdr = bool(re.search(r"Video:.*(smpte2084|arib-std-b67|bt2020)", out))
+    return dur, codec, w, h, hdr
 
 
 def target_bitrate(dur, max_bytes):
@@ -75,11 +77,76 @@ def target_bitrate(dur, max_bytes):
     return max(v, 600)
 
 
-def build_cmd(src, dst, v_kbps, height, use_cpu, limit):
+# 中文音轨识别关键词（language 标签或标题命中任一即可）
+ZH_HINTS = ("chi", "zho", "mandarin", "chinese", "国配", "国语", "中文", "普通话", "简体", "繁体")
+
+
+def probe_streams(path):
+    """解析 ffmpeg -i 输出：返回 (视频流索引, 音轨列表)
+    音轨项：{idx, lang, codec, ch, title}
+    """
+    out = subprocess.run([FFMPEG, "-hide_banner", "-i", str(path)],
+                         capture_output=True, encoding="utf-8", errors="replace").stderr
+    vidx, tracks, cur, got_video = 0, [], None, False
+    for line in out.splitlines():
+        m = re.search(r"Stream #0:(\d+)(?:\(([^)]+)\))?: Audio: (\w+)(?: \([^)]*\))?,.*?(\d+ Hz)(?:, ([^,]+))?", line)
+        if m:
+            cur = {"idx": int(m.group(1)), "lang": (m.group(2) or "").lower(),
+                   "codec": m.group(3), "ch": (m.group(5) or "").strip(), "title": ""}
+            tracks.append(cur)
+            continue
+        if line.strip().startswith("Stream #0:"):
+            # 只认第一个非 attached_pic 的视频流（mkv 内嵌封面也是 Video 流）
+            vm = re.search(r"Stream #0:(\d+)(?:\([^)]*\))?: Video:", line)
+            if vm and not got_video and "attached pic" not in line:
+                vidx = int(vm.group(1))
+                got_video = True
+            cur = None
+            continue
+        if cur is not None:
+            t = re.search(r"\btitle\s*:\s*(.+)", line)
+            if t:
+                cur["title"] = t.group(1).strip()
+                cur = None
+    return vidx, tracks
+
+
+def pick_audio(tracks, want=None):
+    """want 为 ffmpeg 流索引（#0:N 的 N）；None 时自动选中文，挑不到退回第一条"""
+    if not tracks:
+        return None
+    if want is not None:
+        hit = next((t for t in tracks if t["idx"] == want), None)
+        if hit:
+            return hit
+        return pick_audio(tracks)   # 指定索引不存在 → 回退自动
+    for t in tracks:
+        blob = f'{t["lang"]} {t["title"]}'.lower()
+        if any(k in blob for k in ZH_HINTS):
+            return t
+    return tracks[0]
+
+
+def build_cmd(src, dst, v_kbps, height, use_cpu, limit, vidx=0, aidx=None, hdr=False):
     cmd = [FFMPEG, "-y", "-hide_banner", "-loglevel", "error"]
     if limit:
         cmd += ["-t", str(limit)]
-    cmd += ["-i", str(src), "-vf", f"scale=-2:{height}"]
+    # 显式 -map：不写的话 ffmpeg 会挑"声道最多码率最高"的音轨（通常是英语 TrueHD）
+    cmd += ["-i", str(src), "-map", f"0:{vidx}"]
+    if aidx is None:
+        cmd += ["-an"]
+    else:
+        cmd += ["-map", f"0:{aidx}"]
+    cmd += ["-sn", "-dn", "-map_chapters", "-1"]   # 不复制字幕/数据流/章节（PGS 和章节塞进 mp4 会变成无效 bin_data 轨）
+    if hdr:
+        # HDR(PQ/HLG) → SDR BT.709：线性化 → Hable 色调映射 → 回 bt709
+        vf = (f"scale=-2:{height},zscale=t=linear:npl=100,format=gbrpf32le,"
+              "zscale=p=bt709,tonemap=tonemap=hable:desat=0,"
+              "zscale=t=bt709:m=bt709:r=tv,format=yuv420p")
+        cmd += ["-vf", vf, "-color_primaries", "bt709",
+                "-color_trc", "bt709", "-colorspace", "bt709"]
+    else:
+        cmd += ["-vf", f"scale=-2:{height},format=yuv420p"]
     if use_cpu:
         cmd += ["-c:v", "libx264", "-preset", "medium",
                 "-b:v", f"{v_kbps}k", "-maxrate", f"{v_kbps}k",
@@ -121,7 +188,15 @@ def main():
     ap.add_argument("--cpu", action="store_true")
     ap.add_argument("--no-skip", action="store_true")
     ap.add_argument("--test-seconds", type=int, default=0)
+    ap.add_argument("--audio", type=int, default=None,
+                    help="指定音轨（ffmpeg 流索引，如 3 表示 #0:3）；默认自动选中文")
+    ap.add_argument("--list-audio", action="store_true", help="只列出每个文件的音轨后退出")
     a = ap.parse_args()
+
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+    except Exception:
+        pass
 
     if not check_ffmpeg():
         sys.exit("[错误] ffmpeg 无法运行")
@@ -151,19 +226,37 @@ def main():
             skip += 1
             continue
 
-        dur, codec, w, h = probe(src)
+        dur, codec, w, h, hdr = probe(src)
         if dur <= 0:
             print(f"[{i}/{len(files)}] [跳过] 读不出时长：{src.name}")
             fail += 1
             continue
 
+        vidx, tracks = probe_streams(src)
+        if a.list_audio:
+            print(f"[{i}/{len(files)}] {src.name}")
+            for t in tracks:
+                print(f"   #{t['idx']}  {t['lang'] or '??':3s}  {t['codec']:6s} {t['ch']:9s} {t['title']}")
+            continue
+
+        pick = pick_audio(tracks, a.audio)
+        aidx = pick["idx"] if pick else None
+        if a.audio is not None and aidx != a.audio:
+            print(f"   [警告] 音轨 #{a.audio} 不存在，已自动回退")
+        sel = f"#{aidx} {pick['lang']} {pick['title'][:40]}" if pick else "无音轨（静音）"
+
         kbps = target_bitrate(dur, max_bytes)
-        print(f"[{i}/{len(files)}] {src.name}  {w}x{h} {codec}  {dur // 60}分  → {kbps}k")
+        print(f"[{i}/{len(files)}] {src.name}  {w}x{h} {codec}  {dur // 60}分  → {kbps}k"
+              f"{'  [HDR→SDR]' if hdr else ''}")
+        print(f"   音轨 {len(tracks)} 条 → 选 {sel}")
         t0 = time.time()
-        r = subprocess.run(build_cmd(src, dst, kbps, a.height, a.cpu, a.test_seconds),
-                           capture_output=True, encoding="utf-8", errors="replace")
+        cmd = build_cmd(src, dst, kbps, a.height, a.cpu, a.test_seconds, vidx, aidx, hdr)
+        r = subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace")
         if r.returncode != 0:
-            print(f"   [失败] {r.stderr[-300:]}")
+            Path("_transcode_err.log").write_text(" ".join(cmd) + "\n\n" + (r.stderr or ""),
+                                                  encoding="utf-8")
+            print(f"   [失败] {r.stderr[-500:]}")
+            print(f"   [诊断] 完整命令与错误已写入 {Path('_transcode_err.log').resolve()}")
             fail += 1
             continue
 
