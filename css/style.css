@@ -723,6 +723,22 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .sub-gear { padding: 0 8px !important; }
 .sub-gear svg { width: 17px; height: 17px; }
 
+/* 字幕语言选择行 */
+.sub-lang { align-items: flex-start; }
+.sub-lang > label { padding-top: 5px; }
+.lang-opts { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
+.lang-btn {
+  padding: 4px 12px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--panel);
+  color: var(--text); font-size: 12.5px; cursor: pointer;
+  transition: border-color .15s, background .15s;
+}
+.lang-btn:hover { border-color: var(--line-2); }
+.lang-btn.cur {
+  background: var(--accent, #7c5cff); border-color: transparent;
+  color: #fff; font-weight: 700;
+}
+
 /* ── 音量悬浮窗 ───────────────────────────────────────────────────── */
 .vol-wrap { position: relative; display: inline-flex; }
 .vol-pop {
