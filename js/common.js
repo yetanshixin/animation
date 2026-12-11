@@ -47,8 +47,8 @@ const AH = (() => {
    * 多源候选列表：按实测可播放率与速度从高到低返回同一集的所有地址。
    *
    * 实测（浏览器 <video> 真实起播，各测多轮）：
-   *   gh-proxy.org      长期稳定，约 3 秒起播  ← 默认第一源
-   *   Netlify 自建代理  平时最快（0.8~1.4s，2~3 MB/s），但出口间歇性拥塞（曾掉到 ~20KB/s）
+   *   Netlify 自建代理  3~4.6 MB/s  ← 默认第一源（出口抖动由函数内 8s 超时+重试兜底）
+   *   gh-proxy.org      约 3 秒起播，但速度抖动极大（1KB/s ~ 1.1MB/s）
    *   gh-proxy.com      时快时慢（5~25s）
    *   ghfast.top        能播但冷启动 ~30s
    *   ghproxy.net       能播但冷启动 ~26s
@@ -93,11 +93,11 @@ const AH = (() => {
       });
     }
 
-    // 2) GitHub 反代：gh-proxy 双入口（gh-proxy.org 长期稳定，排最前）
-    GH_PROXIES.forEach((p) => out.push(p + origin));
-
-    // 3) Netlify 自建代理（平时最快 0.8~1.4s 起播，但出口间歇性拥塞，会掉到 ~20KB/s）
+    // 2) Netlify 自建代理（实测 3~4.6 MB/s，出口抖动已由函数内重试兜底）
     out.push(`${NETLIFY_PROXY}/${tag}/${file}`);
+
+    // 3) GitHub 反代：gh-proxy 双入口（兜底）
+    GH_PROXIES.forEach((p) => out.push(p + origin));
 
     // 4) 自建 pages.dev 代理（境内慢，作备用）
     const proxy = window.SITE_CONFIG?.proxy || window.LIBRARY?.site?.proxy;
