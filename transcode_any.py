@@ -162,13 +162,22 @@ def build_cmd(src, dst, v_kbps, height, use_cpu, limit, vidx=0, aidx=None, hdr=F
     return cmd
 
 
+def ep_num(p: Path):
+    """从文件名提取集号用于排序：E01 / [07] / 第03话；提不到返回大数排后面"""
+    s = p.stem
+    m = (re.search(r"[EePp](\d{1,3})", s) or re.search(r"\[(\d{1,3})\]", s)
+         or re.search(r"第\s*(\d{1,3})\s*[话集]", s))
+    return int(m.group(1)) if m else 9999
+
+
 def collect(src):
     src = Path(src)
     if src.is_file():
         return [src]
     if src.is_dir():
-        files = sorted(p for p in src.iterdir()
-                       if p.is_file() and p.suffix.lower() in VIDEO_EXT)
+        files = sorted((p for p in src.iterdir()
+                        if p.is_file() and p.suffix.lower() in VIDEO_EXT),
+                       key=lambda p: (ep_num(p), p.name.lower()))
         if not files:
             sys.exit(f"[错误] 目录里没有视频文件：{src}")
         return files
@@ -177,6 +186,16 @@ def collect(src):
 
 def human(n):
     return f"{n / 1048576:.0f}MB" if n < 1073741824 else f"{n / 1073741824:.2f}GB"
+
+
+def probe_duration(path):
+    """只取时长（秒），用于断点续传校验"""
+    out = subprocess.run([FFMPEG, "-hide_banner", "-i", str(path)],
+                         capture_output=True, encoding="utf-8", errors="replace").stderr
+    m = re.search(r"Duration: (\d+):(\d+):(\d+)\.(\d+)", out)
+    if not m:
+        return 0
+    return int(m.group(1)) * 3600 + int(m.group(2)) * 60 + int(m.group(3))
 
 
 def main():
@@ -191,6 +210,8 @@ def main():
     ap.add_argument("--audio", type=int, default=None,
                     help="指定音轨（ffmpeg 流索引，如 3 表示 #0:3）；默认自动选中文")
     ap.add_argument("--list-audio", action="store_true", help="只列出每个文件的音轨后退出")
+    ap.add_argument("--name-tpl", default="",
+                    help="输出文件名模板，{n3}/{n2}/{n} = 按顺序集号，如 arcane-s1-ep{n3}.mp4")
     a = ap.parse_args()
 
     try:
@@ -214,7 +235,10 @@ def main():
     t_all = time.time()
 
     for i, src in enumerate(files, 1):
-        dst = out_dir / (src.stem + ".mp4")
+        if a.name_tpl:
+            dst = out_dir / a.name_tpl.format(n3=f"{i:03d}", n2=f"{i:02d}", n=i)
+        else:
+            dst = out_dir / (src.stem + ".mp4")
         size = src.stat().st_size
 
         # 已经是能直接上传的 mp4 → 复制
@@ -230,6 +254,13 @@ def main():
         if dur <= 0:
             print(f"[{i}/{len(files)}] [跳过] 读不出时长：{src.name}")
             fail += 1
+            continue
+
+        # 断点续传：输出已存在且时长对得上（±5s）就跳过，中断重跑不浪费
+        if (not a.no_skip and not a.test_seconds and dst.exists()
+                and abs(probe_duration(dst) - dur) <= 5):
+            print(f"[{i}/{len(files)}] 跳过（已完成 {human(dst.stat().st_size)}）→ {dst.name}")
+            skip += 1
             continue
 
         vidx, tracks = probe_streams(src)
