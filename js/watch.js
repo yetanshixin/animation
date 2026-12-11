@@ -135,6 +135,28 @@
     });
   }
 
+  /* ── 播放页心跳：保持当前源的服务端函数实例常热 ──────────────────
+   * 冷启动(Netlify/Edge 函数回收后首次请求 ~0.9s)会发生在：长时间暂停后继续、
+   * 拖到未缓存区间、切回本页等场景。每 60s 对当前源发一个 HEAD（无 body），
+   * 让访客所在区域的函数实例常驻热态 → 后续 Range 请求直接 ~100ms。 */
+  let keepAliveTimer = 0;
+  function startKeepAlive(url) {
+    stopKeepAlive();
+    const beat = () => {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 6000);
+      fetch(url, { method: "HEAD", cache: "no-store", signal: ctrl.signal })
+        .catch(() => {})
+        .finally(() => clearTimeout(t));
+    };
+    beat();                       // 立即打一次
+    keepAliveTimer = setInterval(beat, 60000);
+  }
+  function stopKeepAlive() {
+    clearInterval(keepAliveTimer);
+    keepAliveTimer = 0;
+  }
+
   async function startSources(list, ep) {
     // 不记忆上次使用的源：每次刷新都按 buildSources 默认顺序（gh-proxy 在前）
     const all = list.filter(Boolean);
@@ -206,6 +228,7 @@
     video.load();
     video.play().catch(() => {});
     armStartTimer();             // 起播超时监控
+    startKeepAlive(url);         // 心跳保持当前源常热，防长时间暂停后冷启动
     // HEAD 拿文件大小（用于把缓冲增长换算成速度），换源时清零重算
     curBytes = 0; emaSpeed = 0;
     fetchContentLength(url);
@@ -1377,6 +1400,7 @@
     // 离开页面时存一次
     window.addEventListener("pagehide", () => {
       if (video.duration) Store.setPos(state.anime.id, state.ep, video.currentTime, video.duration);
+      stopKeepAlive();
     });
 
     // 快捷键
