@@ -882,9 +882,15 @@ button { font: inherit; color: inherit; cursor: pointer; }
   background: rgba(4, 4, 8, .82);
   backdrop-filter: blur(4px);
   text-align: center;
-  padding: 24px;
+  padding: 16px;
+  overflow: auto;                 /* 内容超出可滚动，不溢出播放器外 */
+  overscroll-behavior: contain;
 }
 .overlay.show { display: grid; }
+.overlay > div {
+  max-width: 100%; max-height: 100%;
+  overflow: auto; padding: 4px;
+}
 .overlay .spinner {
   width: 44px; height: 44px;
   border-radius: 50%;
@@ -895,7 +901,14 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 .overlay h3 { margin: 0 0 8px; font-size: 17px; }
-.overlay p { margin: 0 0 18px; color: var(--text-dim); font-size: 14px; max-width: 460px; }
+.overlay p {
+  margin: 0 auto 14px; color: var(--text-dim); font-size: 14px;
+  max-width: 460px; word-break: break-word;
+}
+.overlay code {
+  display: block; max-width: 100%;
+  overflow-wrap: anywhere; word-break: break-all; text-align: left;
+}
 .load-spd {
   color: var(--brand-2); font-weight: 700;
   font-variant-numeric: tabular-nums;
