@@ -6,6 +6,8 @@
  * ==========================================================================*/
 
 window.__ANIME_FILES__ = [
+  "arcane-s1.js",
+  "arcane-s2.js",
   "aya-and-the-witch-2021.js",
   "esper-mami.js",
   "from-up-on-poppy-hill-2011.js",
