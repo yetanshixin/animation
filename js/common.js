@@ -46,17 +46,21 @@ const AH = (() => {
   /**
    * 多源候选列表：按实测可播放率与速度从高到低返回同一集的所有地址。
    *
-   * 实测结论（浏览器 <video> 真实起播，45s 超时复核）：
-   *   gh-proxy.org   稳定，约 3 秒起播（冷启动时 ~20s）
-   *   gh-proxy.com   时快时慢（5~25s）
-   *   ghfast.top     能播但冷启动 ~30s（曾被 15s 超时误杀，45s 复核确认可用）
-   *   ghproxy.net    能播但冷启动 ~26s（同上）
+   * 实测（浏览器 <video> 真实起播，各测多轮）：
+   *   Netlify 自建代理  3/3 成功，0.8~1.4s 起播，2~3 MB/s  ← 最快最稳
+   *   gh-proxy.org      稳定，约 3 秒起播（冷启动时 ~20s）
+   *   gh-proxy.com      时快时慢（5~25s）
+   *   ghfast.top        能播但冷启动 ~30s
+   *   ghproxy.net       能播但冷启动 ~26s
    *   ghproxy.cc / gh.llkk.cc / moeyy / ghps / ghproxy.cn / gh-proxy.top / ghp.ci
-   *                  / gitmirror  → 全部 error 4（浏览器拒播），真死，不收录
+   *                     → 全部 error 4（浏览器拒播），真死，不收录
    *
    * 说明：浏览器无法对同一域名换 IP（证书只签 *.pages.dev），只能换"源"。
    * 注意 ghfast/ghproxy.net 无 CORS 头，换源测速会显示"—"，但不影响播放。
    */
+  // Netlify Edge Function 自建代理（零搬运，转发 GitHub Releases）
+  const NETLIFY_PROXY = "https://anime-proxy-backup.netlify.app";
+
   const GH_PROXIES = [
     "https://gh-proxy.org/",
     "https://gh-proxy.com/",
@@ -89,20 +93,23 @@ const AH = (() => {
       });
     }
 
-    // 2) GitHub 反代：gh-proxy 双入口（最快最稳）
+    // 2) Netlify 自建代理（实测最快，0.8~1.4s 起播）
+    out.push(`${NETLIFY_PROXY}/${tag}/${file}`);
+
+    // 3) GitHub 反代：gh-proxy 双入口
     GH_PROXIES.forEach((p) => out.push(p + origin));
 
-    // 3) 自建 pages.dev 代理（境内慢，作备用）
+    // 4) 自建 pages.dev 代理（境内慢，作备用）
     const proxy = window.SITE_CONFIG?.proxy || window.LIBRARY?.site?.proxy;
     if (proxy) {
       const base = proxy.endsWith("/") ? proxy.slice(0, -1) : proxy;
       out.push(`${base}/${tag}/${file}`);
     }
 
-    // 4) 冷启动慢但能播的反代（备用）
+    // 5) 冷启动慢但能播的反代（备用）
     GH_PROXIES_SLOW.forEach((p) => out.push(p + origin));
 
-    // 5) Releases 原链（浏览器常不认 octet-stream，最后兜底）
+    // 6) Releases 原链（浏览器常不认 octet-stream，最后兜底）
     if (release.base) {
       const b = release.base.endsWith("/") ? release.base : release.base + "/";
       out.push(b + file);
