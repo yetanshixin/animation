@@ -110,6 +110,7 @@
     try {
       const h = new URL(u).hostname;
       if (h.includes("anime-proxy-pages")) return "自建代理";
+      if (h.includes("anime-proxy-backup")) return "Netlify";
       if (h.includes("gh-proxy.org")) return "gh-proxy.org";
       if (h.includes("gh-proxy.com")) return "gh-proxy";
       if (h.includes("ghproxy.net")) return "ghproxy.net";
