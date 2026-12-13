@@ -100,7 +100,8 @@ window.SITE_CONFIG = {
   tagline: "...",
   repo: "yetanshixin/animation",
   github: "https://github.com/yetanshixin/animation",
-  proxy: "https://anime-proxy-pages.pages.dev",   // 视频代理地址，见下文
+  proxy: "https://anime-proxy-pages.pages.dev",   // 备用视频代理（CF Pages），见下文
+  mirrors: [],                                     // 国内可达的自建源前缀，最优先；目前空
   notice: "本站为纯静态展示站，片源由 GitHub Releases 提供。",
 };
 ```
@@ -112,6 +113,34 @@ window.SITE_CONFIG = {
 GitHub Releases 直链**没有 CORS 头 + 强制附件下载**，浏览器 `<video>` 播不了。
 所以需要一个代理把响应改成：`Content-Type: video/mp4` + CORS + 去 attachment + 透传 Range。
 
+> 完整的资源存放、播放源与代理链路结构见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
+
+### 当前源顺序（`js/common.js` 的 `buildSources`）
+
+| 序 | 源 | 角色 |
+|---|---|---|
+| 1 | `site.js` 的 `mirrors[]` | 自建源，目前空 |
+| 2 | **Netlify 自建代理** `anime-proxy-backup.netlify.app` | **默认第一源**（实测 3~4.6MB/s） |
+| 3 | `gh-proxy.org` / `gh-proxy.com` | 公共反代兜底（速度抖动大） |
+| 4 | Cloudflare Pages 自建代理 `anime-proxy-pages.pages.dev` | 备用（国内 ~0-30KB/s） |
+| 5 | `ghfast.top` / `ghproxy.net` | 冷启动慢（26~30s） |
+| 6 | Releases 原链 | 最后兜底（多半播不了） |
+
+播放页从第一源开始播，**不自动切源**；起播时 HEAD 预热其余前 3 个源；播放中每 60s 对当前源发 HEAD 保持函数实例常热。
+
+### 主代理：Netlify Edge Function
+
+代码在 `proxy-candidates/deploy-repo/netlify/edge-functions/proxy.js`，用 `proxy-candidates/push_proxy.py` 推送到 Netlify 站点仓库。职责：
+
+- `/<tag>/<file>` → `https://github.com/yetanshixin/animation/releases/download/<tag>/<file>`，只允许本仓库
+- 回源 6s 首跳超时，失败后 25s 重试（缓解国际段间歇拥塞）
+- 完整 200 走 CDN 缓存 24h；**带 Range 的 206 一律 no-store**（防不同 Range 错位花屏）
+- `/__ping` 健康检查端点
+
+**定时心跳**：`proxy-candidates/deploy-repo/.github/workflows/netlify-keepwarm.yml`，GitHub Actions 每 30 分钟（`7,37 * * * *`）打一次 `/__ping` + 一次 256KB Range 请求，保持边缘实例与回源出口常热。
+
+### 备用代理：Cloudflare Pages Function
+
 代码在 `worker/pages-deploy/_worker.js`，部署到 **Cloudflare Pages**（不要用 Workers，本项目账号的 workers.dev 有运行时故障）：
 
 ```bash
@@ -121,8 +150,6 @@ wrangler pages deploy pages-deploy --project-name anime-proxy-pages --branch mai
 ```
 
 部署后得到 `https://anime-proxy-pages.pages.dev`，填进 `data/site.js` 的 `proxy`。
-
-代理逻辑：`/<tag>/<file>` → `https://github.com/<repo>/releases/download/<tag>/<file>`，只允许代理自己的仓库。
 
 ---
 
@@ -140,14 +167,24 @@ wrangler pages deploy pages-deploy --project-name anime-proxy-pages --branch mai
 index.html              首页
 watch.html              播放页
 css/style.css           样式（移动端优先）
-js/common.js            片库加载/标准化 + 进度存储 + 工具
+js/common.js            片库加载/标准化 + 源顺序(buildSources) + 字幕清单 + 进度存储
 js/app.js               首页逻辑
-js/watch.js             播放页逻辑
-data/site.js            站点全局配置
+js/watch.js             播放页逻辑（预热 / 心跳 / 切源 / 字幕）
+js/validate.js          数据自检
+data/site.js            站点全局配置（repo / proxy / mirrors）
 data/animes/index.js    动漫索引（登记要加载哪些文件）
 data/animes/*.js        每部动漫一个文件
 assets/cover/           封面图
-worker/pages-deploy/    Cloudflare Pages 代理（_worker.js）
+assets/subs/            外挂字幕 vtt + index.json 字幕清单
+docs/ARCHITECTURE.md    资源存放与播放源/代理结构文档
+worker/pages-deploy/    Cloudflare Pages 代理（备用源）
+proxy-candidates/
+  deploy-repo/netlify/edge-functions/proxy.js   Netlify 代理（默认源）
+  deploy-repo/.github/workflows/netlify-keepwarm.yml  30 分钟心跳
+  push_proxy.py                                 推送 Netlify 代理仓库
+transcode_any.py        视频转码（多音轨 / HDR→720p mp4）
+release_upload.py       上传到 Releases
+add_anime.py            加新动漫（数据 + 封面 + 登记）
 upload.js               批量上传脚本（可选）
 ```
 
@@ -173,7 +210,8 @@ upload.js               批量上传脚本（可选）
 
 | 项 | 说明 |
 |---|---|
-| 视频必须走代理 | Releases 无 CORS，必须经 Cloudflare Pages 代理才能播 |
+| 视频必须走代理 | Releases 无 CORS，必须经代理（首选 Netlify，CF Pages 备用）才能播 |
+| 国际链路拥塞 | 实测瓶颈在"大陆→GitHub/AWS"国际段，非 Netlify 本身；靠 6s/25s 重试 + 双心跳缓解，无法根治 |
 | workers.dev | 本项目账号的 workers.dev 有账号级运行时故障（1101），改用 pages.dev |
 | 代理额度 | Cloudflare 免费版 Workers/Pages Functions 每天 10 万请求，个人站够用 |
 | 国内速度 | GitHub Pages / Releases 国内偏慢，首帧等待较久 |
