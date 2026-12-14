@@ -281,3 +281,57 @@ animation/
 | 起播很慢 / 拖动卡 | 当前源是否 Netlify、是否撞上国际段拥塞 | 手动切 gh-proxy；看 Actions 心跳运行记录 |
 | 拖动后画面花 | 查代理是否对 206 返回了可缓存头 | proxy.js 必须 206 → `no-store` |
 | 某集播了但没字幕 | `assets/subs/index.json` 是否有该 id、该集 | 登记到清单；同源无需 CORS |
+
+---
+
+## 9. 部署与运行时
+
+### 9.1 每个组件部署在哪
+
+| 组件 | 部署目标 | 计算由谁提供 | 部署方式 | 运行形态 |
+|---|---|---|---|---|
+| 网页 / JS / CSS / 封面 / 字幕 / 数据 | **GitHub Pages**（仓库 `yetanshixin/animation`，分支 `main`，目录 `/`） | GitHub 全球 CDN 静态节点 | `git push` 到 `main` | 纯静态文件，无可执行后端 |
+| 视频 | **GitHub Releases** | GitHub 对象存储 | `release_upload.py` | 静态文件 |
+| **主视频代理** | **Netlify** 站点 `anime-proxy-backup` | Netlify 边缘节点（Deno 运行时） | `proxy-candidates/push_proxy.py` 推送 `proxy-candidates/deploy-repo/netlify/` | **边缘函数**：随请求创建、随请求结束释放 |
+| 备用视频代理 | **Cloudflare Pages** 项目 `anime-proxy-pages` | CF 边缘节点（V8 isolate） | `cd worker && wrangler pages deploy pages-deploy --project-name anime-proxy-pages --branch main` | **边缘函数** |
+| 定时心跳 | **GitHub Actions** | GitHub 托管 runner | 推送到代理仓库的 `.github/workflows/` | 每 30 分钟跑一次临时任务 |
+| 片库数据 | 本仓库 `data/` | — | 见 §2 | 随页面一起发布 |
+
+> **没有常驻服务器**：整个站点没有一台需要开机、需要保活的服务器进程。前端是静态文件，代理是边缘函数，心跳是定时任务。
+
+### 9.2 为什么代理不需要像 Render 那样"保活"
+
+Render 的 Web Service 是**独立容器/进程**：空闲一段时间后平台会把实例回收（休眠），下次请求要重新拉镜像、启动进程、初始化框架，冷启动常见几秒到几十秒。
+
+本项目的代理跑在 Netlify / Cloudflare 的**边缘函数**上，两者机制不同：
+
+| | Render 容器 | Netlify Edge / CF Pages Functions |
+|---|---|---|
+| 运行单元 | 独立容器，一个服务一个实例 | 边缘节点里的小函数，节点上运行时由平台共享 |
+| 空闲后 | 几分钟无请求即休眠、进程被杀 | **不存在"进程"可睡**：请求来就执行，执行完释放 |
+| 冷启动是什么 | 拉镜像 → 起进程 → 应用初始化 | 函数入口执行一次（几十行 JS） |
+| 冷启动耗时 | 几秒 ~ 几十秒 | ~0.1–0.9 秒（Netlify 实测 ~0.9s） |
+| 为什么快 | — | 代码不到 150 行，无数据库连接池、无框架初始化；最慢的一步是建到 GitHub 的 TLS 连接 |
+
+所以不是"不冷启动"，而是**冷启动成本只有几百毫秒，且不会被"不访问"放大**。
+
+### 9.3 那心跳有什么意义
+
+心跳和"防休眠"无关（边缘函数本来就不睡）。它解决的是另外两件事：
+
+1. **压掉那 0.9 秒的首字节延迟**：函数实例和"边缘→GitHub"的出口连接保持热，Range 请求直接走已建立的连接。
+2. **缓解国际段拥塞**：真正拖慢起播的是"大陆→GitHub/AWS"国际链路，心跳帮不上忙；能扛住秒级抖动的是 `proxy.js` 里的 6s 首跳超时 + 25s 重试。
+
+| 心跳 | 保持热的是什么 | 频率 |
+|---|---|---|
+| 播放页（`js/watch.js`） | 当前访客所在区域的函数实例 | 播放中每 60s |
+| GitHub Actions | 公共边缘实例 + 回源出口 | 每 30 分钟 |
+
+### 9.4 未接入的代理实现
+
+| 目录 | 平台 | 状态 |
+|---|---|---|
+| `proxy-candidates/deploy-repo/main.ts`、`proxy-candidates/deno/` | Deno Deploy | **未接入**：代码在，但 `buildSources` 里没有它；保留为候选 |
+| `proxy-candidates/koyeb/` | Koyeb | **不可用**：Koyeb 已被 Mistral 收购，停止新建服务 |
+| `worker/edgeone/` | 腾讯 EdgeOne | **未接入**：大陆加速区需 ICP 备案 |
+| `worker/worker-simple.js`、`worker/worker.js` | Cloudflare Workers | **未使用**：本项目账号 workers.dev 有 1101 运行时故障，改用 Pages |
