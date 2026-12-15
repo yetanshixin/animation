@@ -353,97 +353,133 @@
   ],
   "frozen-ii-2019": "frozen-ii-2019.vtt",
   "arcane-s1": {
-    "1": {
-      "src": "arcane-s1-ep001.vtt",
-      "label": "简英",
-      "lang": "zh"
-    },
-    "2": {
-      "src": "arcane-s1-ep002.vtt",
-      "label": "简英",
-      "lang": "zh"
-    },
-    "3": {
-      "src": "arcane-s1-ep003.vtt",
-      "label": "简英",
-      "lang": "zh"
-    },
-    "4": {
-      "src": "arcane-s1-ep004.vtt",
-      "label": "简英",
-      "lang": "zh"
-    },
-    "5": {
-      "src": "arcane-s1-ep005.vtt",
-      "label": "简英",
-      "lang": "zh"
-    },
-    "6": {
-      "src": "arcane-s1-ep006.vtt",
-      "label": "简英",
-      "lang": "zh"
-    },
-    "7": {
-      "src": "arcane-s1-ep007.vtt",
-      "label": "简英",
-      "lang": "zh"
-    },
-    "8": {
-      "src": "arcane-s1-ep008.vtt",
-      "label": "简英",
-      "lang": "zh"
-    },
-    "9": {
-      "src": "arcane-s1-ep009.vtt",
-      "label": "简英",
-      "lang": "zh"
-    }
+    "1": [
+      {
+        "src": "arcane-s1-ep001.vtt",
+        "label": "简英",
+        "lang": "zh"
+      }
+    ],
+    "2": [
+      {
+        "src": "arcane-s1-ep002.vtt",
+        "label": "简英",
+        "lang": "zh"
+      }
+    ],
+    "3": [
+      {
+        "src": "arcane-s1-ep003.vtt",
+        "label": "简英",
+        "lang": "zh"
+      }
+    ],
+    "4": [
+      {
+        "src": "arcane-s1-ep004.vtt",
+        "label": "简英",
+        "lang": "zh"
+      }
+    ],
+    "5": [
+      {
+        "src": "arcane-s1-ep005.vtt",
+        "label": "简英",
+        "lang": "zh"
+      }
+    ],
+    "6": [
+      {
+        "src": "arcane-s1-ep006.vtt",
+        "label": "简英",
+        "lang": "zh"
+      }
+    ],
+    "7": [
+      {
+        "src": "arcane-s1-ep007.vtt",
+        "label": "简英",
+        "lang": "zh"
+      }
+    ],
+    "8": [
+      {
+        "src": "arcane-s1-ep008.vtt",
+        "label": "简英",
+        "lang": "zh"
+      }
+    ],
+    "9": [
+      {
+        "src": "arcane-s1-ep009.vtt",
+        "label": "简英",
+        "lang": "zh"
+      }
+    ]
   },
   "arcane-s2": {
-    "1": {
-      "src": "arcane-s2-ep001.vtt",
-      "label": "简英",
-      "lang": "zh"
-    },
-    "2": {
-      "src": "arcane-s2-ep002.vtt",
-      "label": "简英",
-      "lang": "zh"
-    },
-    "3": {
-      "src": "arcane-s2-ep003.vtt",
-      "label": "简英",
-      "lang": "zh"
-    },
-    "4": {
-      "src": "arcane-s2-ep004.vtt",
-      "label": "简英",
-      "lang": "zh"
-    },
-    "5": {
-      "src": "arcane-s2-ep005.vtt",
-      "label": "简英",
-      "lang": "zh"
-    },
-    "6": {
-      "src": "arcane-s2-ep006.vtt",
-      "label": "简英",
-      "lang": "zh"
-    },
-    "7": {
-      "src": "arcane-s2-ep007.vtt",
-      "label": "简英",
-      "lang": "zh"
-    },
-    "8": {
-      "src": "arcane-s2-ep008.vtt",
-      "label": "简英",
-      "lang": "zh"
-    },
-    "9": {
-      "src": "arcane-s2-ep009.vtt",
-      "label": "简英",
-      "lang": "zh"
-    }
+    "1": [
+      {
+        "src": "arcane-s2-ep001.vtt",
+        "label": "简英",
+        "lang": "zh"
+      }
+    ],
+    "2": [
+      {
+        "src": "arcane-s2-ep002.vtt",
+        "label": "简英",
+        "lang": "zh"
+      }
+    ],
+    "3": [
+      {
+        "src": "arcane-s2-ep003.vtt",
+        "label": "简英",
+        "lang": "zh"
+      }
+    ],
+    "4": [
+      {
+        "src": "arcane-s2-ep004.vtt",
+        "label": "简英",
+        "lang": "zh"
+      }
+    ],
+    "5": [
+      {
+        "src": "arcane-s2-ep005.vtt",
+        "label": "简英",
+        "lang": "zh"
+      }
+    ],
+    "6": [
+      {
+        "src": "arcane-s2-ep006.vtt",
+        "label": "简英",
+        "lang": "zh"
+      }
+    ],
+    "7": [
+      {
+        "src": "arcane-s2-ep007.vtt",
+        "label": "简英",
+        "lang": "zh"
+      }
+    ],
+    "8": [
+      {
+        "src": "arcane-s2-ep008.vtt",
+        "label": "简英",
+        "lang": "zh"
+      }
+    ],
+    "9": [
+      {
+        "src": "arcane-s2-ep009.vtt",
+        "label": "简英",
+        "lang": "zh"
+      }
+    ]
   }
 }
