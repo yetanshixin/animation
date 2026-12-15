@@ -35,5 +35,415 @@
   "the-wind-rises-2013": "the-wind-rises-2013.vtt",
   "kikis-delivery-service-1989": "kikis-delivery-service-1989.vtt",
   "the-boy-and-the-heron-2023": "the-boy-and-the-heron-2023.vtt",
-  "aya-and-the-witch-2021": "aya-and-the-witch-2021.vtt"
+  "aya-and-the-witch-2021": "aya-and-the-witch-2021.vtt",
+  "fantasia-1940": "fantasia-1940.vtt",
+  "lady-and-the-tramp-1955": [
+    {
+      "src": "lady-and-the-tramp-1955.chs.vtt",
+      "label": "简英",
+      "lang": "zh"
+    },
+    {
+      "src": "lady-and-the-tramp-1955.cht.vtt",
+      "label": "繁英",
+      "lang": "zh"
+    }
+  ],
+  "sleeping-beauty-1959": "sleeping-beauty-1959.vtt",
+  "101-dalmatians-1961": "101-dalmatians-1961.vtt",
+  "the-sword-in-the-stone-1963": [
+    {
+      "src": "the-sword-in-the-stone-1963.chs.vtt",
+      "label": "简英",
+      "lang": "zh"
+    },
+    {
+      "src": "the-sword-in-the-stone-1963.cht.vtt",
+      "label": "繁英",
+      "lang": "zh"
+    }
+  ],
+  "mary-poppins-1964": [
+    {
+      "src": "mary-poppins-1964.chs.vtt",
+      "label": "简英",
+      "lang": "zh"
+    },
+    {
+      "src": "mary-poppins-1964.cht.vtt",
+      "label": "繁英",
+      "lang": "zh"
+    }
+  ],
+  "the-jungle-book-1967": "the-jungle-book-1967.vtt",
+  "the-aristocats-1970": "the-aristocats-1970.vtt",
+  "bedknobs-and-broomsticks-1971": "bedknobs-and-broomsticks-1971.vtt",
+  "petes-dragon-1977": "petes-dragon-1977.vtt",
+  "the-many-adventures-of-winnie-the-pooh-1977": [
+    {
+      "src": "the-many-adventures-of-winnie-the-pooh-1977.chs.vtt",
+      "label": "简体",
+      "lang": "zh"
+    },
+    {
+      "src": "the-many-adventures-of-winnie-the-pooh-1977.cht.vtt",
+      "label": "繁體",
+      "lang": "zh"
+    }
+  ],
+  "the-rescuers-1977": "the-rescuers-1977.vtt",
+  "the-fox-and-the-hound-1981": [
+    {
+      "src": "the-fox-and-the-hound-1981.chs.vtt",
+      "label": "简体",
+      "lang": "zh"
+    },
+    {
+      "src": "the-fox-and-the-hound-1981.cht.vtt",
+      "label": "繁體",
+      "lang": "zh"
+    }
+  ],
+  "oliver-and-company-1988": "oliver-and-company-1988.vtt",
+  "who-framed-roger-rabbit-1988": "who-framed-roger-rabbit-1988.vtt",
+  "the-return-of-jafar-1994": "the-return-of-jafar-1994.vtt",
+  "pocahontas-1995": [
+    {
+      "src": "pocahontas-1995.chs.vtt",
+      "label": "简体",
+      "lang": "zh"
+    },
+    {
+      "src": "pocahontas-1995.cht.vtt",
+      "label": "繁體",
+      "lang": "zh"
+    }
+  ],
+  "aladdin-and-the-king-of-thieves-1996": "aladdin-and-the-king-of-thieves-1996.vtt",
+  "james-and-the-giant-peach-1996": "james-and-the-giant-peach-1996.vtt",
+  "the-hunchback-of-notre-dame-1996": [
+    {
+      "src": "the-hunchback-of-notre-dame-1996.chs.vtt",
+      "label": "简体",
+      "lang": "zh"
+    },
+    {
+      "src": "the-hunchback-of-notre-dame-1996.cht.vtt",
+      "label": "繁體",
+      "lang": "zh"
+    }
+  ],
+  "beauty-and-the-beast-the-enchanted-christmas-1997": "beauty-and-the-beast-the-enchanted-christmas-1997.vtt",
+  "hercules-1997": "hercules-1997.vtt",
+  "pocahontas-2-journey-to-the-new-world-1998": "pocahontas-2-journey-to-the-new-world-1998.vtt",
+  "tarzan-1999": "tarzan-1999.vtt",
+  "fantasia-2000": "fantasia-2000.vtt",
+  "the-little-mermaid-ii-return-to-the-sea-2000": [
+    {
+      "src": "the-little-mermaid-ii-return-to-the-sea-2000.chs.vtt",
+      "label": "简体",
+      "lang": "zh"
+    },
+    {
+      "src": "the-little-mermaid-ii-return-to-the-sea-2000.cht.vtt",
+      "label": "繁體",
+      "lang": "zh"
+    }
+  ],
+  "the-tigger-movie-2000": "the-tigger-movie-2000.vtt",
+  "atlantis-the-lost-empire-2001": [
+    {
+      "src": "atlantis-the-lost-empire-2001.chs.vtt",
+      "label": "简英",
+      "lang": "zh"
+    },
+    {
+      "src": "atlantis-the-lost-empire-2001.cht.vtt",
+      "label": "繁體",
+      "lang": "zh"
+    }
+  ],
+  "lady-and-the-tramp-ii-scamps-adventure-2001": [
+    {
+      "src": "lady-and-the-tramp-ii-scamps-adventure-2001.chs.vtt",
+      "label": "简英",
+      "lang": "zh"
+    },
+    {
+      "src": "lady-and-the-tramp-ii-scamps-adventure-2001.cht.vtt",
+      "label": "繁英",
+      "lang": "zh"
+    }
+  ],
+  "cinderella-ii-dreams-come-true-2002": "cinderella-ii-dreams-come-true-2002.vtt",
+  "lilo-and-stitch-2002": [
+    {
+      "src": "lilo-and-stitch-2002.chs.vtt",
+      "label": "简体",
+      "lang": "zh"
+    },
+    {
+      "src": "lilo-and-stitch-2002.cht.vtt",
+      "label": "繁體",
+      "lang": "zh"
+    }
+  ],
+  "peter-pan-ii-return-to-neverland-2002": "peter-pan-ii-return-to-neverland-2002.vtt",
+  "the-hunchback-of-notre-dame-ii-2002": "the-hunchback-of-notre-dame-ii-2002.vtt",
+  "treasure-planet-2002": "treasure-planet-2002.vtt",
+  "101-dalmatians-2-patches-london-adventure-2003": "101-dalmatians-2-patches-london-adventure-2003.vtt",
+  "piglets-big-movie-2003": "piglets-big-movie-2003.vtt",
+  "the-jungle-book-2-2003": "the-jungle-book-2-2003.vtt",
+  "home-on-the-range-2004": [
+    {
+      "src": "home-on-the-range-2004.chs.vtt",
+      "label": "简体",
+      "lang": "zh"
+    },
+    {
+      "src": "home-on-the-range-2004.cht.vtt",
+      "label": "繁體",
+      "lang": "zh"
+    }
+  ],
+  "chicken-little-2005": "chicken-little-2005.vtt",
+  "poohs-heffalump-movie-2005": "poohs-heffalump-movie-2005.cht.vtt",
+  "tarzan-ii-2005": [
+    {
+      "src": "tarzan-ii-2005.chs.vtt",
+      "label": "简体",
+      "lang": "zh"
+    },
+    {
+      "src": "tarzan-ii-2005.cht.vtt",
+      "label": "繁體",
+      "lang": "zh"
+    }
+  ],
+  "the-emperors-new-groove-2-kronks-new-groove-2005": "the-emperors-new-groove-2-kronks-new-groove-2005.vtt",
+  "valiant-2005": "valiant-2005.vtt",
+  "bambi-ii-2006": [
+    {
+      "src": "bambi-ii-2006.chs.vtt",
+      "label": "简体",
+      "lang": "zh"
+    },
+    {
+      "src": "bambi-ii-2006.cht.vtt",
+      "label": "繁體",
+      "lang": "zh"
+    }
+  ],
+  "brother-bear-2-2006": "brother-bear-2-2006.vtt",
+  "the-fox-and-the-hound-2-2006": [
+    {
+      "src": "the-fox-and-the-hound-2-2006.chs.vtt",
+      "label": "简体",
+      "lang": "zh"
+    },
+    {
+      "src": "the-fox-and-the-hound-2-2006.cht.vtt",
+      "label": "繁體",
+      "lang": "zh"
+    }
+  ],
+  "the-wild-2006": "the-wild-2006.vtt",
+  "meet-the-robinsons-2007": "meet-the-robinsons-2007.vtt",
+  "the-little-mermaid-iii-ariels-beginning-2008": [
+    {
+      "src": "the-little-mermaid-iii-ariels-beginning-2008.chs.vtt",
+      "label": "简体",
+      "lang": "zh"
+    },
+    {
+      "src": "the-little-mermaid-iii-ariels-beginning-2008.cht.vtt",
+      "label": "繁體",
+      "lang": "zh"
+    }
+  ],
+  "tinker-bell-2008": "tinker-bell-2008.vtt",
+  "a-christmas-carol-2009": "a-christmas-carol-2009.vtt",
+  "coraline-2009": "coraline-2009.vtt",
+  "the-princess-and-the-frog-2009": [
+    {
+      "src": "the-princess-and-the-frog-2009.chs.vtt",
+      "label": "简体",
+      "lang": "zh"
+    },
+    {
+      "src": "the-princess-and-the-frog-2009.cht.vtt",
+      "label": "繁體",
+      "lang": "zh"
+    }
+  ],
+  "tinker-bell-and-the-lost-treasure-2009": "tinker-bell-and-the-lost-treasure-2009.vtt",
+  "tinker-bell-and-the-great-fairy-rescue-2010": [
+    {
+      "src": "tinker-bell-and-the-great-fairy-rescue-2010.chs.vtt",
+      "label": "简英",
+      "lang": "zh"
+    },
+    {
+      "src": "tinker-bell-and-the-great-fairy-rescue-2010.cht.vtt",
+      "label": "繁英",
+      "lang": "zh"
+    }
+  ],
+  "cars-2-2011": [
+    {
+      "src": "cars-2-2011.chs.vtt",
+      "label": "简体",
+      "lang": "zh"
+    },
+    {
+      "src": "cars-2-2011.cht.vtt",
+      "label": "繁體",
+      "lang": "zh"
+    }
+  ],
+  "gnomeo-and-juliet-2011": [
+    {
+      "src": "gnomeo-and-juliet-2011.chs.vtt",
+      "label": "简体",
+      "lang": "zh"
+    },
+    {
+      "src": "gnomeo-and-juliet-2011.cht.vtt",
+      "label": "繁體",
+      "lang": "zh"
+    }
+  ],
+  "pixie-hollow-games-2011": "pixie-hollow-games-2011.vtt",
+  "frankenweenie-2012": "frankenweenie-2012.vtt",
+  "tinker-bell-secret-of-the-wings-2012": [
+    {
+      "src": "tinker-bell-secret-of-the-wings-2012.chs.vtt",
+      "label": "简体",
+      "lang": "zh"
+    },
+    {
+      "src": "tinker-bell-secret-of-the-wings-2012.cht.vtt",
+      "label": "繁英",
+      "lang": "zh"
+    }
+  ],
+  "planes-2013": [
+    {
+      "src": "planes-2013.chs.vtt",
+      "label": "简体",
+      "lang": "zh"
+    },
+    {
+      "src": "planes-2013.cht.vtt",
+      "label": "繁體",
+      "lang": "zh"
+    }
+  ],
+  "cinderella-2015": [
+    {
+      "src": "cinderella-2015.chs.vtt",
+      "label": "简体",
+      "lang": "zh"
+    },
+    {
+      "src": "cinderella-2015.cht.vtt",
+      "label": "繁體",
+      "lang": "zh"
+    }
+  ],
+  "frozen-ii-2019": "frozen-ii-2019.vtt",
+  "arcane-s1": {
+    "1": {
+      "src": "arcane-s1-ep001.vtt",
+      "label": "简英",
+      "lang": "zh"
+    },
+    "2": {
+      "src": "arcane-s1-ep002.vtt",
+      "label": "简英",
+      "lang": "zh"
+    },
+    "3": {
+      "src": "arcane-s1-ep003.vtt",
+      "label": "简英",
+      "lang": "zh"
+    },
+    "4": {
+      "src": "arcane-s1-ep004.vtt",
+      "label": "简英",
+      "lang": "zh"
+    },
+    "5": {
+      "src": "arcane-s1-ep005.vtt",
+      "label": "简英",
+      "lang": "zh"
+    },
+    "6": {
+      "src": "arcane-s1-ep006.vtt",
+      "label": "简英",
+      "lang": "zh"
+    },
+    "7": {
+      "src": "arcane-s1-ep007.vtt",
+      "label": "简英",
+      "lang": "zh"
+    },
+    "8": {
+      "src": "arcane-s1-ep008.vtt",
+      "label": "简英",
+      "lang": "zh"
+    },
+    "9": {
+      "src": "arcane-s1-ep009.vtt",
+      "label": "简英",
+      "lang": "zh"
+    }
+  },
+  "arcane-s2": {
+    "1": {
+      "src": "arcane-s2-ep001.vtt",
+      "label": "简英",
+      "lang": "zh"
+    },
+    "2": {
+      "src": "arcane-s2-ep002.vtt",
+      "label": "简英",
+      "lang": "zh"
+    },
+    "3": {
+      "src": "arcane-s2-ep003.vtt",
+      "label": "简英",
+      "lang": "zh"
+    },
+    "4": {
+      "src": "arcane-s2-ep004.vtt",
+      "label": "简英",
+      "lang": "zh"
+    },
+    "5": {
+      "src": "arcane-s2-ep005.vtt",
+      "label": "简英",
+      "lang": "zh"
+    },
+    "6": {
+      "src": "arcane-s2-ep006.vtt",
+      "label": "简英",
+      "lang": "zh"
+    },
+    "7": {
+      "src": "arcane-s2-ep007.vtt",
+      "label": "简英",
+      "lang": "zh"
+    },
+    "8": {
+      "src": "arcane-s2-ep008.vtt",
+      "label": "简英",
+      "lang": "zh"
+    },
+    "9": {
+      "src": "arcane-s2-ep009.vtt",
+      "label": "简英",
+      "lang": "zh"
+    }
+  }
 }
