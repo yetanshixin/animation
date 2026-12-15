@@ -19,6 +19,7 @@
     subList: [],     // 当前集可用字幕 [{src,label,lang}]
     subOn: false,
     subIndex: 0,     // 当前选中的字幕轨
+    subOffset: 0,    // 字幕时间轴偏移（秒），正=延后，负=提前
   };
 
   /* ── 取参数 ───────────────────────────────────────────────────────── */
@@ -498,6 +499,33 @@
     },
   };
 
+  /* ── 字幕时间轴偏移（按动漫单独记住） ─────────────────────────────
+   * 不同片源版本（蓝光/网飞/流媒体）时间轴常差几秒，给用户一个 ±10s 的手动微调 */
+  const SubOffset = {
+    key: "animehub:suboffset:v1",
+    _all: null,
+    read() {
+      if (this._all) return this._all;
+      try { this._all = JSON.parse(localStorage.getItem(this.key)) || {}; }
+      catch { this._all = {}; }
+      return this._all;
+    },
+    get(id) {
+      const v = Number(this.read()[id]);
+      return Number.isFinite(v) ? v : 0;
+    },
+    set(id, v) {
+      const all = this.read();
+      v = Math.round(v * 10) / 10;
+      v = Math.max(-10, Math.min(10, v));
+      if (Math.abs(v) < 0.05) delete all[id]; else all[id] = v;
+      try { localStorage.setItem(this.key, JSON.stringify(all)); } catch {}
+      return v;
+    },
+  };
+
+  const fmtOff = (v) => (v > 0 ? "+" : "") + (Math.round(v * 10) / 10).toFixed(1) + "s";
+
   /** 把样式变量写到字幕层 */
   function applySubStyle() {
     const s = SubStyle.read();
@@ -528,12 +556,21 @@
     const tick = () => {
       let text = "";
       const tracks = video.textTracks;
+      const off = state.subOffset || 0;
+      const now = video.currentTime - off;   // 正偏移=字幕延后；负偏移=提前
       for (let i = 0; i < tracks.length; i++) {
         const tt = tracks[i];
         if (tt.mode !== "hidden" && tt.mode !== "showing") continue;
-        const cues = tt.activeCues;
-        if (cues && cues.length) {
-          text = Array.from(cues).map((c) => c.text).join("\n");
+        const all = tt.cues;
+        if (all && all.length) {
+          const hit = [];
+          for (let k = 0; k < all.length; k++) {
+            const c = all[k];
+            if (c.startTime <= now && now < c.endTime) hit.push(c);
+          }
+          if (hit.length) { text = hit.map((c) => c.text).join("\n"); break; }
+        } else if (tt.activeCues && tt.activeCues.length) {
+          text = Array.from(tt.activeCues).map((c) => c.text).join("\n");
           break;
         }
       }
@@ -559,6 +596,7 @@
     state.subList = list;
     state.subOn = list.length > 0;
     state.subIndex = recallSubLang(list);
+    state.subOffset = SubOffset.get(state.anime.id);
 
     list.forEach((s, i) => {
       const track = document.createElement("track");
@@ -669,12 +707,15 @@
     // 控制栏顶部相对 video-box 底部的高度，再加 8px 间距
     const gap = Math.max(8, Math.round(boxRect.bottom - barRect.top + 8));
     p.style.bottom = `${gap}px`;
+    // 面板太高时（手机竖屏）在视频框内滚动，不被上边缘裁掉
+    p.style.maxHeight = `${Math.max(140, Math.round(boxRect.height - gap - 8))}px`;
   }
 
   function paintSubPanel() {
     const p = $("#subPanel");
     const s = SubStyle.read();
     const list = state.subList || [];
+    const off = state.anime ? SubOffset.get(state.anime.id) : 0;
     const langRow = list.length > 1 ? `
       <div class="sub-row sub-lang"><label>字幕语言</label>
         <div class="lang-opts">
@@ -687,6 +728,11 @@
         <b>字幕设置</b>
         <button class="sub-reset" type="button" id="subReset">恢复默认</button>
       </div>${langRow}
+      <div class="sub-row sub-offset"><label>时间轴</label>
+        <button class="off-step" type="button" id="offMinus" title="字幕提前 0.5 秒">−</button>
+        <input type="range" id="stOff" min="-10" max="10" step="0.1" value="${off}">
+        <button class="off-step" type="button" id="offPlus" title="字幕延后 0.5 秒">＋</button>
+        <span class="val" id="vOff">${fmtOff(off)}</span></div>
       <div class="sub-row"><label>字号</label>
         <input type="range" id="stSize" min="12" max="60" step="1" value="${s.size}">
         <span class="val" id="vSize">${s.size}</span></div>
@@ -735,6 +781,30 @@
     $("#stColor").addEventListener("input", (e) => SubStyle.write({ color: e.target.value }));
     $("#stStroke").addEventListener("input", (e) => SubStyle.write({ stroke: e.target.value }));
 
+    // 字幕时间轴偏移：滑块 ±10s / 步进 0.1s，两侧按钮每次 ±0.5s
+    const offEl = $("#stOff");
+    const syncOffUI = (v) => {
+      if (offEl) {
+        offEl.value = String(v);
+        const min = Number(offEl.min), max = Number(offEl.max);
+        offEl.style.setProperty("--fill-pct", ((v - min) / (max - min)) * 100 + "%");
+      }
+      const out = $("#vOff");
+      if (out) out.textContent = fmtOff(v);
+    };
+    const setOff = (v) => {
+      const id = state.anime ? state.anime.id : "";
+      state.subOffset = SubOffset.set(id, v);
+      syncOffUI(state.subOffset);
+    };
+    if (offEl) {
+      offEl.addEventListener("input", () => setOff(Number(offEl.value)));
+      syncOffUI(off);
+    }
+    const offMinus = $("#offMinus"), offPlus = $("#offPlus");
+    if (offMinus) offMinus.onclick = (e) => { e.stopPropagation(); setOff(SubOffset.get(state.anime.id) - 0.5); };
+    if (offPlus) offPlus.onclick = (e) => { e.stopPropagation(); setOff(SubOffset.get(state.anime.id) + 0.5); };
+
     // 字幕语言切换：只换选中的 track，不动样式
     p.querySelectorAll("[data-lang-i]").forEach((btn) => {
       btn.onclick = (e) => {
@@ -748,7 +818,11 @@
       };
     });
 
-    $("#subReset").onclick = () => { SubStyle.reset(); paintSubPanel(); };
+    $("#subReset").onclick = () => {
+      SubStyle.reset();
+      if (state.anime) { state.subOffset = SubOffset.set(state.anime.id, 0); }
+      paintSubPanel();
+    };
   }
 
   /* ── 字幕条拖拽 ───────────────────────────────────────────────────── */

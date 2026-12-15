@@ -710,6 +710,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
   box-shadow: 0 12px 40px rgba(0,0,0,.6);
   backdrop-filter: blur(12px);
   color: var(--text);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 .sub-panel-head {
   display: flex; align-items: center; justify-content: space-between;
@@ -738,6 +741,20 @@ button { font: inherit; color: inherit; cursor: pointer; }
   background: var(--accent, #7c5cff); border-color: transparent;
   color: #fff; font-weight: 700;
 }
+
+/* 字幕时间轴偏移行 */
+.sub-offset > label { flex: 0 0 52px; }
+.sub-offset > input[type=range] { flex: 1; min-width: 40px; }
+.sub-offset > span.val { flex: 0 0 44px; }
+.off-step {
+  flex: 0 0 22px; width: 22px; height: 22px; padding: 0;
+  border-radius: 6px; border: 1px solid var(--line);
+  background: var(--panel); color: var(--text);
+  font-size: 14px; line-height: 1; cursor: pointer;
+  transition: border-color .15s, background .15s;
+}
+.off-step:hover { border-color: var(--line-2); }
+.off-step:active { background: var(--accent, #7c5cff); border-color: transparent; color: #fff; }
 
 /* ── 音量悬浮窗 ───────────────────────────────────────────────────── */
 .vol-wrap { position: relative; display: inline-flex; }
