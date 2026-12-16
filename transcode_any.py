@@ -89,7 +89,9 @@ def probe_streams(path):
                          capture_output=True, encoding="utf-8", errors="replace").stderr
     vidx, tracks, cur, got_video = 0, [], None, False
     for line in out.splitlines():
-        m = re.search(r"Stream #0:(\d+)(?:\(([^)]+)\))?: Audio: (\w+)(?: \([^)]*\))?,.*?(\d+ Hz)(?:, ([^,]+))?", line)
+        # mp4 流标识形如 Stream #0:1[0x2](eng): Audio: aac (LC) (mp4a / ...), 48000 Hz, ...
+        # 必须允许 [0x2] 和多段括号描述，否则 mp4 的音轨一条也解析不出来
+        m = re.search(r"Stream #0:(\d+)(?:\[[^\]]*\])?(?:\(([^)]+)\))?: Audio: (\w+)(?: \([^)]*\))*,.*?(\d+ Hz)(?:, ([^,]+))?", line)
         if m:
             cur = {"idx": int(m.group(1)), "lang": (m.group(2) or "").lower(),
                    "codec": m.group(3), "ch": (m.group(5) or "").strip(), "title": ""}
@@ -97,17 +99,17 @@ def probe_streams(path):
             continue
         if line.strip().startswith("Stream #0:"):
             # 只认第一个非 attached_pic 的视频流（mkv 内嵌封面也是 Video 流）
-            vm = re.search(r"Stream #0:(\d+)(?:\([^)]*\))?: Video:", line)
+            vm = re.search(r"Stream #0:(\d+)(?:\[[^\]]*\])?(?:\([^)]*\))?: Video:", line)
             if vm and not got_video and "attached pic" not in line:
                 vidx = int(vm.group(1))
                 got_video = True
             cur = None
             continue
         if cur is not None:
-            t = re.search(r"\btitle\s*:\s*(.+)", line)
+            # mp4 的国/英语轨名字常写在 handler_name 里；mkv 写在 title 里，两边都收
+            t = re.search(r"\b(?:title|handler_name)\s*:\s*(.+)", line)
             if t:
-                cur["title"] = t.group(1).strip()
-                cur = None
+                cur["title"] = (cur["title"] + " " + t.group(1).strip()).strip()
     return vidx, tracks
 
 
