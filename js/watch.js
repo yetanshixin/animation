@@ -26,10 +26,25 @@
   const params = new URLSearchParams(location.search);
   const animeId = params.get("id");
 
+  /* ── 收藏按钮 ─────────────────────────────────────────────────────── */
+  function syncFavBtn() {
+    const btn = $("#btnFav");
+    if (!btn || !state.anime) {
+      if (btn) btn.innerHTML = ICON.starO;
+      return;
+    }
+    const on = Store.isFav(state.anime.id);
+    btn.innerHTML = on ? ICON.star : ICON.starO;
+    btn.classList.toggle("fav-on", on);
+    btn.title = on ? "取消收藏" : "收藏";
+    btn.setAttribute("aria-pressed", String(on));
+    btn.setAttribute("aria-label", on ? "取消收藏" : "收藏");
+  }
+
   /* ── 静态图标 ─────────────────────────────────────────────────────── */
   function paintIcons() {
     $("#btnBack").innerHTML     = ICON.arrowL;
-    $("#btnTopDetail").innerHTML= ICON.info;
+    syncFavBtn();
     $("#bPlay").innerHTML       = ICON.play;
     $("#bMute").innerHTML       = ICON.vol;
     $("#bSpeed").innerHTML      = `${ICON.speed}<span>1.0x</span>`;
@@ -1669,6 +1684,13 @@
     paintSeasonTabs();
     paintEpGrid();
     paintRelated();
+    syncFavBtn();
+    const favBtn = $("#btnFav");
+    if (favBtn) favBtn.onclick = (e) => {
+      e.stopPropagation();
+      Store.toggleFav(state.anime.id);
+      syncFavBtn();
+    };
     bind();
     bindSeek();
     bindFullscreenAutoHide();

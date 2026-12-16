@@ -224,6 +224,19 @@
     revealIn($("#continueGrid"));
   }
 
+  /* ── 已收藏 ───────────────────────────────────────────────────────── */
+  function renderFavs() {
+    const map = new Map(allAnimes().map((a) => [a.id, a]));
+    const list = Store.favIds().map((id) => map.get(id)).filter(Boolean);
+    const sec = $("#favSection");
+    if (!sec) return;
+    if (!list.length) { sec.hidden = true; return; }
+    sec.hidden = false;
+    $("#favCount").textContent = `${list.length} 部`;
+    $("#favGrid").innerHTML = list.map(card).join("");
+    revealIn($("#favGrid"));
+  }
+
   /* ── 进场动画 ─────────────────────────────────────────────────────── */
   let io;
   function revealIn(root) {
@@ -293,6 +306,7 @@
     paintKinds();
     paintChips(list);
     renderContinue();
+    renderFavs();
     renderList();
     bind();
   }

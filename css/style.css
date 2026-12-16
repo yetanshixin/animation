@@ -197,6 +197,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .icon-btn:hover { color: var(--text); border-color: var(--line-2); transform: translateY(-1px); }
 .icon-btn svg { width: 18px; height: 18px; }
+.icon-btn.fav-on { color: #ffd34a; border-color: rgba(255, 211, 74, .55); }
+.icon-btn.fav-on:hover { color: #ffe066; border-color: rgba(255, 211, 74, .85); }
 
 /* ── 主视觉 Hero ──────────────────────────────────────────────────────── */
 .hero { position: relative; z-index: 1; padding: clamp(20px, 5vw, 40px) 0 8px; }

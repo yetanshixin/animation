@@ -346,6 +346,30 @@ const AH = (() => {
       return max;
     },
     clear() { this._write({}); },
+
+    /* ── 收藏 ───────────────────────────────────────────────────────── */
+    favKey: "animehub:favs:v1",
+    _readFavs() {
+      try { return JSON.parse(localStorage.getItem(this.favKey)) || {}; }
+      catch { return {}; }
+    },
+    _writeFavs(obj) {
+      try { localStorage.setItem(this.favKey, JSON.stringify(obj)); } catch {}
+    },
+    isFav(animeId) { return !!this._readFavs()[animeId]; },
+    /** 切换收藏状态，返回切换后是否已收藏 */
+    toggleFav(animeId) {
+      const all = this._readFavs();
+      const on = !all[animeId];
+      if (on) all[animeId] = Date.now(); else delete all[animeId];
+      this._writeFavs(all);
+      return on;
+    },
+    /** 已收藏的动漫 id，最近收藏的排前面 */
+    favIds() {
+      const all = this._readFavs();
+      return Object.keys(all).sort((a, b) => (all[b] || 0) - (all[a] || 0));
+    },
   };
 
   /* ── DOM 小工具 ───────────────────────────────────────────────────── */
@@ -389,6 +413,7 @@ const AH = (() => {
     ext:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4 10 14"/><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></svg>',
     warn:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17.5v.01"/></svg>',
     star:  '<svg viewBox="0 0 24 24" fill="currentColor"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17.9 7.6 20.9l1-6.1-4.4-4.3 6.1-.9L12 3z"/></svg>',
+    starO: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17.9 7.6 20.9l1-6.1-4.4-4.3 6.1-.9L12 3z"/></svg>',
     fire:  '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2s5 4 5 9a5 5 0 0 1-10 0c0-1.6.6-3 1.5-4.2C9.8 5.3 12 2 12 2z"/><path d="M12 22a6 6 0 0 0 6-6c0-2-1-3.5-2.3-4.7A6.5 6.5 0 0 1 12 22z" opacity=".55"/></svg>',
     grid:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
     info:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></svg>',
