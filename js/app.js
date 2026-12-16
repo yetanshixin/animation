@@ -130,10 +130,7 @@
         </div>
         <div class="card-body">
           <div class="card-title" title="${esc(a.title)}">${esc(a.title)}</div>
-          <div class="card-sub">
-            ${a.titleRomaji ? `<span>${esc(a.titleRomaji)}</span><span class="dot"></span>` : ""}
-            <span>${esc(a.status || "—")}</span>
-          </div>
+          ${a.titleRomaji ? `<div class="card-sub"><span>${esc(a.titleRomaji)}</span></div>` : ""}
         </div>
       </a>`;
   }
