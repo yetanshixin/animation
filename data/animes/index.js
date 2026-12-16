@@ -76,6 +76,7 @@ window.__ANIME_FILES__ = [
   "lilo-and-stitch-2002.js",
   "luca-2021.js",
   "lupin-the-castle-of-cagliostro-1979.js",
+  "maleficent-2014.js",
   "maleficent-mistress-of-evil-2019.js",
   "mars-needs-moms-2011.js",
   "mary-poppins-1964.js",
