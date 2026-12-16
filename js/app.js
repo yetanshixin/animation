@@ -9,6 +9,8 @@
     genre: "全部",
     kind: "全部",
     query: "",
+    hasContinue: false,
+    hasFavs: false,
   };
 
   /* ── 静态注入 ─────────────────────────────────────────────────────── */
@@ -162,6 +164,11 @@
   function renderList() {
     const list = allAnimes();
     const out = filtered(list);
+    // 搜索时隐藏「继续观看」「已收藏」两栏，只展示搜索结果
+    const searching = state.query.trim().length > 0;
+    const cs = $("#continueSection"), fs = $("#favSection");
+    if (cs) cs.hidden = searching || !state.hasContinue;
+    if (fs) fs.hidden = searching || !state.hasFavs;
     const grid = $("#grid");
     const title = $("#listTitle");
     const count = $("#listCount");
@@ -198,6 +205,7 @@
       .sort((a, b) => Store.lastAt(b.id) - Store.lastAt(a.id));
 
     const sec = $("#continueSection");
+    state.hasContinue = list.length > 0;
     if (!list.length) { sec.hidden = true; return; }
     sec.hidden = false;
     $("#continueCount").textContent = `${list.length} 部`;
@@ -230,6 +238,7 @@
     const list = Store.favIds().map((id) => map.get(id)).filter(Boolean);
     const sec = $("#favSection");
     if (!sec) return;
+    state.hasFavs = list.length > 0;
     if (!list.length) { sec.hidden = true; return; }
     sec.hidden = false;
     $("#favCount").textContent = `${list.length} 部`;
