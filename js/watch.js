@@ -139,24 +139,34 @@
     } catch { return "片源"; }
   }
 
-  /** 预热候选源：用 HEAD 触发服务端函数实例冷启动 + 建立 TCP/TLS 连接。
-   *  HEAD 无 body，几乎不耗流量；不下载视频数据。
-   *  目的：消掉 Netlify/Edge 函数首次请求 ~0.6~0.9s 的冷启动延迟（实测可降到 ~100ms）。
+  /** Netlify Edge 的 HEAD 会被上游卡十几秒，改用 Range: bytes=0-0（只回 1 字节） */
+  function isNetlifyUrl(url) {
+    try { return new URL(url).hostname.includes("anime-proxy-backup"); } catch { return false; }
+  }
+  function probeSource(url, signal) {
+    if (isNetlifyUrl(url)) {
+      return fetch(url, {
+        headers: { Range: "bytes=0-0" }, cache: "no-store", signal,
+      }).then((r) => { if (r.body) r.body.cancel().catch(() => {}); return r; });
+    }
+    return fetch(url, { method: "HEAD", cache: "no-store", signal });
+  }
+
+  /** 预热候选源：用 HEAD（Netlify 用 Range:0-0）触发服务端函数实例冷启动 + 建立 TCP/TLS 连接。
    *  只预热排在前面、最可能被用到的几个源，避免一次打太多连接反而拥塞。 */
   function warmUpSources(list, skipUrl) {
     const targets = list.filter((u) => u && u !== skipUrl).slice(0, 3);
     targets.forEach((u) => {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 8000);
-      fetch(u, { method: "HEAD", cache: "no-store", signal: ctrl.signal })
+      probeSource(u, ctrl.signal)
         .catch(() => {})
         .finally(() => clearTimeout(timer));
     });
   }
 
   /* ── 播放页心跳：保持当前源的服务端函数实例常热 ──────────────────
-   * 冷启动(Netlify/Edge 函数回收后首次请求 ~0.9s)会发生在：长时间暂停后继续、
-   * 拖到未缓存区间、切回本页等场景。每 60s 对当前源发一个 HEAD（无 body），
+   * 每 60s 探测一次当前源（Netlify 用 Range:0-0，其他源 HEAD），
    * 让访客所在区域的函数实例常驻热态 → 后续 Range 请求直接 ~100ms。 */
   let keepAliveTimer = 0;
   function startKeepAlive(url) {
@@ -164,7 +174,7 @@
     const beat = () => {
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), 6000);
-      fetch(url, { method: "HEAD", cache: "no-store", signal: ctrl.signal })
+      probeSource(url, ctrl.signal)
         .catch(() => {})
         .finally(() => clearTimeout(t));
     };
@@ -285,14 +295,17 @@
   let emaSpeed = 0;             // 平滑后的速度（字节/秒）
 
   async function fetchContentLength(url) {
-    // 先 HEAD；部分反代不支持 HEAD，再用 Range:0-0 兜底
-    try {
-      const r = await fetch(url, { method: "HEAD", cache: "no-store" });
-      const cl = r.headers.get("Content-Length");
-      if (cl && +cl > 0) { curBytes = +cl; return; }
-    } catch {}
+    // 非 Netlify 先 HEAD；Netlify 的 HEAD 会卡十几秒，直接走 Range:0-0
+    if (!isNetlifyUrl(url)) {
+      try {
+        const r = await fetch(url, { method: "HEAD", cache: "no-store" });
+        const cl = r.headers.get("Content-Length");
+        if (cl && +cl > 0) { curBytes = +cl; return; }
+      } catch {}
+    }
     try {
       const r = await fetch(url, { headers: { Range: "bytes=0-0" }, cache: "no-store" });
+      if (r.body) r.body.cancel().catch(() => {});
       const cr = r.headers.get("Content-Range"); // bytes 0-0/12345678
       if (cr) { const m = cr.match(/\/(\d+)/); if (m) { curBytes = +m[1]; return; } }
       const cl = r.headers.get("Content-Length");
