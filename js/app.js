@@ -164,11 +164,11 @@
   function renderList() {
     const list = allAnimes();
     const out = filtered(list);
-    // 搜索时隐藏「继续观看」「已收藏」两栏，只展示搜索结果
-    const searching = state.query.trim().length > 0;
+    // 搜索或任一筛选条件（类型 / TV·剧场版）不是「全部」时，隐藏「继续观看」「已收藏」两栏，只展示结果
+    const filtering = state.query.trim().length > 0 || state.kind !== "全部" || state.genre !== "全部";
     const cs = $("#continueSection"), fs = $("#favSection");
-    if (cs) cs.hidden = searching || !state.hasContinue;
-    if (fs) fs.hidden = searching || !state.hasFavs;
+    if (cs) cs.hidden = filtering || !state.hasContinue;
+    if (fs) fs.hidden = filtering || !state.hasFavs;
     const grid = $("#grid");
     const title = $("#listTitle");
     const count = $("#listCount");
