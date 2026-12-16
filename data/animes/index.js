@@ -40,6 +40,7 @@ window.__ANIME_FILES__ = [
   "cinderella-ii-dreams-come-true-2002.js",
   "cinderella-iii-a-twist-in-time-2007.js",
   "coco-2017.js",
+  "cooking-master-boy-1997.js",
   "coraline-2009.js",
   "corpse-bride-2005.js",
   "dumbo-1941.js",
