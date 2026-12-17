@@ -5,13 +5,21 @@ registerAnime({
   "title": "小熊维尼之长鼻怪大冒险",
   "titleRomaji": "Poohs Heffalump Movie",
   "year": 2005,
-  "genres": ["动画"],
+  "genres": [
+    "动画",
+    "悬疑",
+    "家庭"
+  ],
   "status": "已完结",
-  "studio": "迪士尼",
+  "rating": 8.1,
+  "studio": "迪士尼卡通工作室",
+  "summary": "Awakened by a rumbling that could only be made by the much-feared Heffalump, the Hundred Acre Wood crew sets forth to catch the dreaded creature.",
   "release": {
     "tag": "disney",
     "file": "poohs-heffalump-movie-2005.mp4"
   },
   "episodeCount": 1,
-  "episodeTitles": { "1": "小熊维尼之长鼻怪大冒险" }
+  "episodeTitles": {
+    "1": "小熊维尼之长鼻怪大冒险"
+  }
 });
