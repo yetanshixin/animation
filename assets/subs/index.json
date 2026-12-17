@@ -481,5 +481,623 @@
         "lang": "zh"
       }
     ]
+  },
+  "steins-gate": {
+    "1": [
+      {
+        "src": "steins-gate-ep001.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-ep001-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "2": [
+      {
+        "src": "steins-gate-ep002.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-ep002-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "3": [
+      {
+        "src": "steins-gate-ep003.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-ep003-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "4": [
+      {
+        "src": "steins-gate-ep004.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-ep004-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "5": [
+      {
+        "src": "steins-gate-ep005.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-ep005-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "6": [
+      {
+        "src": "steins-gate-ep006.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-ep006-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "7": [
+      {
+        "src": "steins-gate-ep007.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-ep007-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "8": [
+      {
+        "src": "steins-gate-ep008.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-ep008-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "9": [
+      {
+        "src": "steins-gate-ep009.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-ep009-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "10": [
+      {
+        "src": "steins-gate-ep010.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-ep010-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "11": [
+      {
+        "src": "steins-gate-ep011.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-ep011-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "12": [
+      {
+        "src": "steins-gate-ep012.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-ep012-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "13": [
+      {
+        "src": "steins-gate-ep013.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-ep013-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "14": [
+      {
+        "src": "steins-gate-ep014.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-ep014-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "15": [
+      {
+        "src": "steins-gate-ep015.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-ep015-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "16": [
+      {
+        "src": "steins-gate-ep016.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-ep016-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "17": [
+      {
+        "src": "steins-gate-ep017.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-ep017-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "18": [
+      {
+        "src": "steins-gate-ep018.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-ep018-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "19": [
+      {
+        "src": "steins-gate-ep019.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-ep019-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "20": [
+      {
+        "src": "steins-gate-ep020.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-ep020-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "21": [
+      {
+        "src": "steins-gate-ep021.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-ep021-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "22": [
+      {
+        "src": "steins-gate-ep022.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-ep022-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "23": [
+      {
+        "src": "steins-gate-ep023.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-ep023-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "24": [
+      {
+        "src": "steins-gate-ep024.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-ep024-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "25": [
+      {
+        "src": "steins-gate-ep025.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-ep025-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ]
+  },
+  "steins-gate-0": {
+    "1": [
+      {
+        "src": "steins-gate-0-ep001.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-0-ep001-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "2": [
+      {
+        "src": "steins-gate-0-ep002.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-0-ep002-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "3": [
+      {
+        "src": "steins-gate-0-ep003.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-0-ep003-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "4": [
+      {
+        "src": "steins-gate-0-ep004.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-0-ep004-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "5": [
+      {
+        "src": "steins-gate-0-ep005.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-0-ep005-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "6": [
+      {
+        "src": "steins-gate-0-ep006.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-0-ep006-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "7": [
+      {
+        "src": "steins-gate-0-ep007.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-0-ep007-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "8": [
+      {
+        "src": "steins-gate-0-ep008.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-0-ep008-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "9": [
+      {
+        "src": "steins-gate-0-ep009.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-0-ep009-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "10": [
+      {
+        "src": "steins-gate-0-ep010.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-0-ep010-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "11": [
+      {
+        "src": "steins-gate-0-ep011.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-0-ep011-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "12": [
+      {
+        "src": "steins-gate-0-ep012.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-0-ep012-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "13": [
+      {
+        "src": "steins-gate-0-ep013.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-0-ep013-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "14": [
+      {
+        "src": "steins-gate-0-ep014.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-0-ep014-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "15": [
+      {
+        "src": "steins-gate-0-ep015.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-0-ep015-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "16": [
+      {
+        "src": "steins-gate-0-ep016.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-0-ep016-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "17": [
+      {
+        "src": "steins-gate-0-ep017.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-0-ep017-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "18": [
+      {
+        "src": "steins-gate-0-ep018.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-0-ep018-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "19": [
+      {
+        "src": "steins-gate-0-ep019.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-0-ep019-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "20": [
+      {
+        "src": "steins-gate-0-ep020.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-0-ep020-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "21": [
+      {
+        "src": "steins-gate-0-ep021.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-0-ep021-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "22": [
+      {
+        "src": "steins-gate-0-ep022.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-0-ep022-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "23": [
+      {
+        "src": "steins-gate-0-ep023.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-0-ep023-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "24": [
+      {
+        "src": "steins-gate-0-ep024.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-0-ep024-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ],
+    "25": [
+      {
+        "src": "steins-gate-0-ep025.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-0-ep025-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ]
+  },
+  "steins-gate-movie-2013": {
+    "1": [
+      {
+        "src": "steins-gate-movie-2013.vtt",
+        "label": "简日",
+        "lang": "zh"
+      },
+      {
+        "src": "steins-gate-movie-2013-cht.vtt",
+        "label": "繁日",
+        "lang": "zh"
+      }
+    ]
   }
 }
