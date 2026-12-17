@@ -12,8 +12,8 @@
 选项
 ----
   --out DIR         输出目录，默认 _transcoded
-  --max-gb N        单文件大小上限（GB），默认 1.85
-  --height N        纵向分辨率，默认 720（宽高比自适应，宽度取偶数）
+  --max-gb N        单文件大小上限（GB），默认 1.80
+  --height N        目标高度，默认 0 = 保持源分辨率（能多高清就多高清，源 4K 则 2160p）
   --cpu             用 CPU 转码（libx264），默认用 NVIDIA 显卡加速
   --no-skip         即使源文件已经是小于上限的 mp4 也强制重转
   --test-seconds N  只转前 N 秒，用于快速验证参数（默认不限制）
@@ -40,7 +40,7 @@ from pathlib import Path
 FFMPEG = r"D:/develop/Python/Lib/site-packages/imageio_ffmpeg/binaries/ffmpeg-win-x86_64-v9.0.2.exe"
 VIDEO_EXT = {".mkv", ".mp4", ".avi", ".mov", ".ts", ".m2ts", ".wmv", ".flv", ".webm"}
 AUDIO_KBPS = 128
-MAX_BITRATE_KBPS = 2600
+MAX_BITRATE_KBPS = 5000
 
 
 def check_ffmpeg():
@@ -140,15 +140,16 @@ def build_cmd(src, dst, v_kbps, height, use_cpu, limit, vidx=0, aidx=None, hdr=F
     else:
         cmd += ["-map", f"0:{aidx}"]
     cmd += ["-sn", "-dn", "-map_chapters", "-1"]   # 不复制字幕/数据流/章节（PGS 和章节塞进 mp4 会变成无效 bin_data 轨）
+    scale = f"scale=-2:{height}," if height else ""
     if hdr:
         # HDR(PQ/HLG) → SDR BT.709：线性化 → Hable 色调映射 → 回 bt709
-        vf = (f"scale=-2:{height},zscale=t=linear:npl=100,format=gbrpf32le,"
+        vf = (f"{scale}zscale=t=linear:npl=100,format=gbrpf32le,"
               "zscale=p=bt709,tonemap=tonemap=hable:desat=0,"
               "zscale=t=bt709:m=bt709:r=tv,format=yuv420p")
         cmd += ["-vf", vf, "-color_primaries", "bt709",
                 "-color_trc", "bt709", "-colorspace", "bt709"]
     else:
-        cmd += ["-vf", f"scale=-2:{height},format=yuv420p"]
+        cmd += ["-vf", f"{scale}format=yuv420p"]
     if use_cpu:
         cmd += ["-c:v", "libx264", "-preset", "medium",
                 "-b:v", f"{v_kbps}k", "-maxrate", f"{v_kbps}k",
@@ -204,8 +205,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("src", help="输入文件或目录")
     ap.add_argument("--out", default="_transcoded")
-    ap.add_argument("--max-gb", type=float, default=1.85)
-    ap.add_argument("--height", type=int, default=720)
+    ap.add_argument("--max-gb", type=float, default=1.80,
+                    help="单文件体积预算上限（GB），默认 1.80，确保不超过 GitHub 2GB 限制")
+    ap.add_argument("--height", type=int, default=0,
+                    help="目标高度；默认 0 = 保持源分辨率（不降采样，最高按 2160p 处理）")
     ap.add_argument("--cpu", action="store_true")
     ap.add_argument("--no-skip", action="store_true")
     ap.add_argument("--test-seconds", type=int, default=0)
