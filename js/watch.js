@@ -68,13 +68,6 @@
     state.ep = ep;
     const url = item.url;
 
-    // 切集时自动跳到该集所在的季
-    const curSeason = Math.floor((ep - 1) / PER_SEASON);
-    if (curSeason !== seasonIdx) {
-      seasonIdx = curSeason;
-      paintSeasonTabs();
-    }
-
     // 顶栏 / 标题
     $("#nowPlaying").textContent = `${a.title} · ${item.title}`;
     document.title = `${a.title} ${item.title} · ${window.SITE_CONFIG?.title || "番剧馆"}`;
@@ -913,34 +906,11 @@
     showOverlay("#ovError");
   }
 
-  /* ── 选集网格（119 集分季：每 24 集一"季"）───────────────────────── */
-  const PER_SEASON = 24;
-  let seasonIdx = 0;
-
-  function seasonCount() { return Math.ceil(state.anime.total / PER_SEASON); }
-
-  function paintSeasonTabs() {
-    const n = seasonCount();
-    const box = $("#seasonTabs");
-    if (n <= 1) { box.innerHTML = ""; return; }
-    box.innerHTML = Array.from({ length: n }, (_, i) => {
-      const from = i * PER_SEASON + 1;
-      const to = Math.min((i + 1) * PER_SEASON, state.anime.total);
-      return `<button class="season-tab" type="button" data-i="${i}" aria-selected="${i === seasonIdx}">${from}-${to}</button>`;
-    }).join("");
-    box.onclick = (e) => {
-      const t = e.target.closest(".season-tab");
-      if (!t) return;
-      seasonIdx = Number(t.dataset.i);
-      $$("#seasonTabs .season-tab").forEach((x) => x.setAttribute("aria-selected", String(x === t)));
-      paintEpGrid();
-    };
-  }
-
+  /* ── 选集网格：直接显示全部集数 ─────────────────────────────────── */
   function paintEpGrid() {
     const a = state.anime;
-    const from = seasonIdx * PER_SEASON + 1;
-    const to = Math.min(from + PER_SEASON - 1, a.total);
+    const from = 1;
+    const to = a.total;
     const box = $("#epsGrid");
 
     box.innerHTML = Array.from({ length: to - from + 1 }, (_, i) => {
@@ -1693,8 +1663,6 @@
       ? epParam
       : (Store.lastEp(state.anime.id) || 1);
 
-    seasonIdx = Math.floor((startEp - 1) / PER_SEASON);
-    paintSeasonTabs();
     paintEpGrid();
     paintRelated();
     syncFavBtn();
