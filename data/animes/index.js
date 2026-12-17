@@ -173,6 +173,7 @@ window.__ANIME_FILES__ = [
   "toy-story-2-1999.js",
   "toy-story-3-2010.js",
   "toy-story-of-terror-2013.js",
+  "toy-story-that-time-forgot-2014.js",
   "treasure-planet-2002.js",
   "up-2009.js",
   "valiant-2005.js",
