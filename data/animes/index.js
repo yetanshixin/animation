@@ -70,6 +70,8 @@ window.__ANIME_FILES__ = [
   "howls-moving-castle-2004.js",
   "inside-out-2015.js",
   "james-and-the-giant-peach-1996.js",
+  "kengan-ashura-s1.js",
+  "kengan-ashura-s2.js",
   "kikis-delivery-service-1989.js",
   "lady-and-the-tramp-1955.js",
   "lady-and-the-tramp-ii-scamps-adventure-2001.js",
