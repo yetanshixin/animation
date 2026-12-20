@@ -27,6 +27,8 @@ TV 番（多集，文件名 ep001.mp4 …）：
   --summary       简介
   --featured      设为首页精选
   --kind          tv / movie，默认按集数自动判断
+  --bgm-id        指定 Bangumi subject id 查集名（不填自动按标题+年份搜）
+  --no-auto-titles TV 不自动查集名
   --force         覆盖已存在的数据文件
 """
 import argparse
@@ -119,6 +121,8 @@ def main():
     ap.add_argument("--file", dest="file_tpl", default="")
     ap.add_argument("--cover", default="")
     ap.add_argument("--cover-only", default="")
+    ap.add_argument("--bgm-id", type=int, help="Bangumi subject id（用于自动查 TV 集名）")
+    ap.add_argument("--no-auto-titles", action="store_true", help="TV 不自动查集名")
     ap.add_argument("--force", action="store_true")
     a = ap.parse_args()
 
@@ -147,6 +151,20 @@ def main():
 
     genres = [g.strip() for g in a.genres.replace("，", ",").split(",") if g.strip()]
     kind = a.kind or ("tv" if n > 1 else "movie")
+
+    # TV 自动查集名（像封面一样自动处理；查不到则留给 fill_episode_titles.py --scan --fix）
+    ep_titles = None
+    if n > 1 and not a.no_auto_titles:
+        try:
+            from fill_episode_titles import fetch_episode_titles
+            got = fetch_episode_titles(a.title, a.year, a.bgm_id, n)
+            if got and all(got.get(i) for i in range(1, n + 1)):
+                ep_titles = {str(i): got[i] for i in range(1, n + 1)}
+                print(f"[集名] 已自动查到 {n} 集标题（Bangumi）")
+            else:
+                print("[提示] 没查到完整集名，之后可运行：python fill_episode_titles.py --scan --fix")
+        except Exception as e:
+            print(f"[提示] 自动查集名失败（{e}），之后可运行：python fill_episode_titles.py --scan --fix")
 
     lines = [
         f"/* {a.title} —— {a.title_en or a.title} ({a.year or ''})",
@@ -177,7 +195,11 @@ def main():
     lines.append(f'  "episodeCount": {n},')
     if a.kind:
         lines.append(f'  "kind": {js(kind)},')
-    lines.append(f'  "episodeTitles": {{ "1": {js(a.title)} }}')
+    if ep_titles:
+        block = json.dumps(ep_titles, ensure_ascii=False, indent=2).replace("\n", "\n  ")
+        lines.append(f'  "episodeTitles": {block}')
+    elif n == 1:
+        lines.append(f'  "episodeTitles": {{ "1": {js(a.title)} }}')
     lines.append("});")
     out_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"[数据] {out_file.name}  ({kind}, {n} 集)")

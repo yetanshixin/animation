@@ -170,6 +170,27 @@ python add_anime.py \
 python add_anime.py --id k-on-s1 --cover-only "D:/新封面.jpg"
 ```
 
+### 集名（TV 自动查）
+
+TV 番在上面的 `add_anime.py` 命令里会**自动按标题+年份到 Bangumi 查分集标题并填好**（像封面一样自动）。查不到时按下面补：
+
+```bash
+# 列出所有缺集名的 TV
+python fill_episode_titles.py --scan
+
+# 自动查询并补齐全部缺集名的 TV
+python fill_episode_titles.py --scan --fix
+
+# 只补某一部；匹配不准时手动指定 Bangumi 条目 id
+python fill_episode_titles.py --id k-on-s1
+python fill_episode_titles.py --id k-on-s1 --bgm-id 12345
+```
+
+- 匹配规则：名字归一后互相包含 + 年份（当年/次年）吻合；支持「第二季 / Part 2 / R2」后缀自动拼接多条目
+- 也支持手动给：`--titles "第1话名|第2话名|..."`（`--force` 覆盖已有集名）
+- 特摄等非动画条目会自动尝试 Bangumi 三次元（type=6）分类
+- 仅补空缺：已有集名不会被覆盖
+
 ---
 
 ## 4. 本地预览
