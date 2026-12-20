@@ -19,6 +19,7 @@ window.__ANIME_FILES__ = [
   "an-extremely-goofy-movie-2000.js",
   "arcane-s1.js",
   "arcane-s2.js",
+  "astro-boy-2003.js",
   "atlantis-the-lost-empire-2001.js",
   "aya-and-the-witch-2021.js",
   "bambi-1942.js",
