@@ -9,6 +9,8 @@
     genre: "全部",
     kind: "全部",
     query: "",
+    sort: "rating",
+    sortDir: "desc",
     hasContinue: false,
     hasFavs: false,
   };
@@ -113,6 +115,67 @@
     };
   }
 
+  /* ── 排序方式：评分 / 上映时间 / 总时长 ───────────────────────────── */
+  const SORTS = [
+    { key: "rating", label: "评分" },
+    { key: "year", label: "上映时间" },
+    { key: "duration", label: "总时长" },
+  ];
+
+  function sortValue(a, key) {
+    if (key === "rating") return a.rating != null && a.rating !== "" ? Number(a.rating) : null;
+    if (key === "year") return a.year != null && a.year !== "" ? Number(a.year) : null;
+    if (key === "duration") {
+      const d = (window.__ANIME_DURATIONS__ || {})[a.id];
+      return d != null ? Number(d) : null;
+    }
+    return null;
+  }
+
+  function applySort(list) {
+    const key = state.sort;
+    const mul = state.sortDir === "asc" ? 1 : -1;
+    return list.slice().sort((a, b) => {
+      const va = sortValue(a, key), vb = sortValue(b, key);
+      if (va == null && vb == null) return 0;
+      if (va == null) return 1;          // 缺数据的始终排最后
+      if (vb == null) return -1;
+      return (va - vb) * mul;
+    });
+  }
+
+  function paintSortDir() {
+    const dir = $("#sortDir");
+    if (!dir) return;
+    const asc = state.sortDir === "asc";
+    dir.innerHTML = asc ? ICON.sortAsc : ICON.sortDesc;
+    const label = asc ? "当前正序，点击切换倒序" : "当前倒序，点击切换正序";
+    dir.title = label;
+    dir.setAttribute("aria-label", label);
+  }
+
+  function paintSort() {
+    const box = $("#sortOpts");
+    const dir = $("#sortDir");
+    if (!box || !dir) return;
+    box.innerHTML = SORTS
+      .map((s) => `<button class="chip" type="button" data-s="${s.key}" aria-pressed="${s.key === state.sort}">${s.label}</button>`)
+      .join("");
+    box.onclick = (e) => {
+      const c = e.target.closest(".chip");
+      if (!c) return;
+      state.sort = c.dataset.s;
+      $$("#sortOpts .chip").forEach((x) => x.setAttribute("aria-pressed", String(x === c)));
+      renderList();
+    };
+    dir.onclick = () => {
+      state.sortDir = state.sortDir === "asc" ? "desc" : "asc";
+      paintSortDir();
+      renderList();
+    };
+    paintSortDir();
+  }
+
   /* ── 卡片 ─────────────────────────────────────────────────────────── */
   function card(a) {
     const ratio = Store.ratio(a.id, a.total);
@@ -160,7 +223,7 @@
   /* ── 渲染列表 ─────────────────────────────────────────────────────── */
   function renderList() {
     const list = allAnimes();
-    const out = filtered(list);
+    const out = applySort(filtered(list));
     // 搜索或任一筛选条件（类型 / TV·剧场版）不是「全部」时，隐藏「继续观看」「已收藏」两栏，只展示结果
     const filtering = state.query.trim().length > 0 || state.kind !== "全部" || state.genre !== "全部";
     const cs = $("#continueSection"), fs = $("#favSection");
@@ -311,6 +374,7 @@
     paintHero(list);
     paintKinds();
     paintChips(list);
+    paintSort();
     renderContinue();
     renderFavs();
     renderList();

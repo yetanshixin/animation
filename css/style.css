@@ -335,6 +335,37 @@ button { font: inherit; color: inherit; cursor: pointer; }
   box-shadow: 0 6px 18px rgba(124, 92, 255, .3);
 }
 
+/* 排序方式栏（chips 下方）：评分 / 上映时间 / 总时长 + 正倒序切换 */
+.sortbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.sort-label {
+  flex: none;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-mute);
+  white-space: nowrap;
+}
+.sort-opts { flex: 1; flex-wrap: wrap; gap: 8px; }
+.sort-opts .chip {
+  min-height: 30px;
+  padding: 0 13px;
+  font-size: 12.5px;
+}
+.sort-dir {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  margin-left: auto;
+  border-radius: 50%;
+}
+.sort-dir svg { width: 18px; height: 18px; }
+
 /* ── 区块标题 ─────────────────────────────────────────────────────────── */
 .section-head {
   display: flex; align-items: baseline; gap: 12px;
