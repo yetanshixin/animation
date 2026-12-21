@@ -230,6 +230,74 @@ git -c http.proxy=http://127.0.0.1:7897 push origin main
 
 ---
 
+---
+
+## 推荐：一条命令入库（ingest.py）
+
+> 上面的手动流程仍然可用；这一节是自动化版本，一次完成元数据/封面/字幕/转码/上传/数据/总时长。
+
+### 1. 写一个配置（可选）
+
+不写也行，直接命令行参数；想复用就把参数放进 `_ingest/<id>/args.txt`（每行一个参数）。
+
+### 2. 一条命令做完
+
+```bash
+# TV：源目录里 N 集视频，自动识别内封/外挂字幕、自动查豆瓣+Bangumi
+python ingest.py --id k-on-s1 --title "轻音少女 第一季" --year 2009     --src "D:/片子/轻音少女S1" --episodes 13 --genres 日常,音乐,校园 --studio 京都动画
+```
+
+```bash
+# 剧场版
+python ingest.py --id your-name-2016 --title "你的名字。" --year 2016 --src "D:/片子/你的名字.mkv"
+```
+
+它会自动：
+
+| 步骤 | 做什么 |
+|---|---|
+| 元数据 | 豆瓣查评分/简介/海报；Bangumi 查集名（简繁转简体） |
+| 封面 | 下载海报 → `assets/cover/<id>.jpg` + 横幅；`--cover 本地图` 可指定 |
+| 字幕 | 内封 ASS/SRT 或 `--subs-dir` 外挂字幕 → 自动分正文/歌词（简日双语合并）→ VTT + 字幕索引 |
+| 转码 | 按规范：1080p 3500k / 4K 5000k，1.80GiB 预算；伪 MP4（Annex-B）自动抽流重编码；已完成自动跳过 |
+| 上传 | 建 Release、直连 IP、断点续传、校验大小（`--no-upload` 可跳过） |
+| 数据 | `data/animes/<id>.js` + `index.js` + `data/durations.js`（总时长） |
+
+### 3. 常用选项
+
+| 参数 | 说明 |
+|---|---|
+| `--tag` | Release 名（默认 = id） |
+| `--file` | 线上文件名模板（默认 `<id>-ep{ep3}.mp4`） |
+| `--height` / `--vcap` | 强制分辨率 / 码率上限 |
+| `--sub-mode auto\|embedded\|folder\|none` | 字幕来源 |
+| `--subs-dir DIR` | 外挂字幕目录 |
+| `--episode-titles FILE` | 手动指定集名 JSON（`{"1": "标题"}`） |
+| `--cover-bgm` | 封面用 Bangumi 图（默认豆瓣） |
+| `--no-transcode` / `--no-upload` | 只做前半段 |
+
+### 4. 后台跑 + 监工
+
+```bash
+# 完成前面步骤后，后台转码上传（断点续传）
+python watchdog.py ingest 2>&1 &
+```
+
+`uploader.py` 还提供校验和通用监工：
+
+```bash
+python uploader.py verify <tag1> <tag2>     # 校验资产数量与大小
+python uploader.py watchdog <脚本名> --done "全部流程结束"
+```
+
+### 5. 单独查元数据
+
+```bash
+python meta_fetch.py --title "灵能百分百" --year 2016      # 评分/简介/海报/集名
+```
+
+---
+
 ## 快速对照表
 
 ```bash
