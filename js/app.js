@@ -129,12 +129,47 @@
     }
   }
 
+  const CN_SEASON = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
+
+  // 同一部动画的多季归到同一个系列键，季号用于挑出第一季
+  function heroSeries(a) {
+    const id = String(a.id || "");
+    let m = id.match(/^(.*?)-s(\d+)$/i);
+    if (m) return { key: m[1], season: Number(m[2]) };
+    if (/^.*-0$/.test(id)) return { key: id.slice(0, -2), season: 2 };
+    const title = String(a.title || "");
+    m = title.match(/第\s*([一二三四五六七八九十\d]+)\s*季|Season\s*(\d+)/i);
+    if (m) {
+      const raw = m[1] || m[2];
+      const n = /^\d+$/.test(raw) ? Number(raw) : CN_SEASON[raw];
+      if (n) {
+        const base = title.replace(m[0], "").replace(/[\s·:：\-()（）]+$/g, "").trim();
+        return { key: "t:" + (base || id), season: n };
+      }
+    }
+    return { key: id, season: 1 };
+  }
+
   function paintHero(list) {
     const hero = $("#hero");
+    // 多季动画只推荐第一季（季号最小、年份最早）
+    const seriesFirst = {};
+    list.forEach((a) => {
+      const s = heroSeries(a);
+      const cur = seriesFirst[s.key];
+      if (!cur || s.season < cur.season || (s.season === cur.season && (a.year || 9999) < (cur.year || 9999))) {
+        seriesFirst[s.key] = { id: a.id, season: s.season, year: a.year || 9999 };
+      }
+    });
     // 轮播池：优先 featured，再补高分/高热度作品，去重后最多取 8 部
     const seen = new Set();
     const pool = [];
-    const add = (a) => { if (a && !seen.has(a.id)) { seen.add(a.id); pool.push(a); } };
+    const add = (a) => {
+      if (!a || seen.has(a.id)) return;
+      if ((seriesFirst[heroSeries(a).key] || {}).id !== a.id) return;
+      seen.add(a.id);
+      pool.push(a);
+    };
     list.filter((a) => a.featured).forEach(add);
     list.slice().sort((a, b) => (b.rating || 0) - (a.rating || 0)).forEach(add);
     list.filter((a) => a.rating && a.rating >= 9).forEach(add);
