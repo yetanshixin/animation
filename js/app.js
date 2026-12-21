@@ -13,7 +13,39 @@
     sortDir: "desc",
     hasContinue: false,
     hasFavs: false,
+    prevFiltering: null,
   };
+
+  /* ── 继续观看 / 已收藏 折叠 ──────────────────────────────────────── */
+  const folded = { continue: false, fav: false };
+  const FOLD_TARGETS = {
+    continue: { sec: "#continueSection", body: "#continueBody", btn: "#continueFold" },
+    fav: { sec: "#favSection", body: "#favBody", btn: "#favFold" },
+  };
+
+  function setFold(key, collapsed) {
+    folded[key] = !!collapsed;
+    const t = FOLD_TARGETS[key];
+    const body = $(t.body), btn = $(t.btn), sec = $(t.sec);
+    if (body) body.hidden = folded[key];
+    if (btn) btn.setAttribute("aria-expanded", String(!folded[key]));
+    if (sec) sec.classList.toggle("is-folded", folded[key]);
+  }
+
+  function paintFold() {
+    Object.keys(FOLD_TARGETS).forEach((key) => {
+      const t = FOLD_TARGETS[key];
+      const btn = $(t.btn);
+      if (btn) btn.innerHTML = ICON.chev;
+      const sec = $(t.sec);
+      const head = sec ? sec.querySelector(".section-head") : null;
+      if (head) head.onclick = (e) => {
+        if (e.target.closest("a")) return;
+        setFold(key, !folded[key]);
+      };
+      setFold(key, folded[key]);
+    });
+  }
 
   /* ── 静态注入 ─────────────────────────────────────────────────────── */
   function paintStatic() {
@@ -224,11 +256,17 @@
   function renderList() {
     const list = allAnimes();
     const out = applySort(filtered(list));
-    // 搜索或任一筛选条件（类型 / TV·剧场版）不是「全部」时，隐藏「继续观看」「已收藏」两栏，只展示结果
+    // 搜索或任一筛选条件（类型 / TV·剧场版）不是「全部」时，自动折叠「继续观看」「已收藏」两栏；
+    // 回到未搜索且全部筛选时自动展开（仅在筛选状态切换的那一刻触发）
     const filtering = state.query.trim().length > 0 || state.kind !== "全部" || state.genre !== "全部";
+    if (state.prevFiltering !== null && state.prevFiltering !== filtering) {
+      setFold("continue", filtering);
+      setFold("fav", filtering);
+    }
+    state.prevFiltering = filtering;
     const cs = $("#continueSection"), fs = $("#favSection");
-    if (cs) cs.hidden = filtering || !state.hasContinue;
-    if (fs) fs.hidden = filtering || !state.hasFavs;
+    if (cs) cs.hidden = !state.hasContinue;
+    if (fs) fs.hidden = !state.hasFavs;
     const grid = $("#grid");
     const title = $("#listTitle");
     const count = $("#listCount");
@@ -375,6 +413,7 @@
     paintKinds();
     paintChips(list);
     paintSort();
+    paintFold();
     renderContinue();
     renderFavs();
     renderList();

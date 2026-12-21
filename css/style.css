@@ -371,12 +371,35 @@ button { font: inherit; color: inherit; cursor: pointer; }
   display: flex; align-items: baseline; gap: 12px;
   margin: 26px 0 14px;
 }
+#continueSection .section-head,
+#favSection .section-head { cursor: pointer; }
+#continueSection .section-head:hover h2,
+#favSection .section-head:hover h2 { color: var(--brand-2); }
+.section-head h2 { transition: color .16s; }
 .section-head h2 {
   margin: 0;
   font-size: clamp(17px, 3vw, 20px);
   font-weight: 800;
   letter-spacing: -.2px;
 }
+.sec-fold {
+  flex: none;
+  width: 28px; height: 28px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--text-dim);
+  display: grid; place-items: center;
+  align-self: center;
+  transition: .16s var(--ease);
+}
+.sec-fold:hover { color: var(--text); border-color: var(--line-2); }
+.sec-fold svg { width: 16px; height: 16px; transition: transform .2s var(--ease); }
+.sec-fold[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.sec-body[hidden] { display: none !important; }
+#continueSection.is-folded .section-head,
+#favSection.is-folded .section-head { margin-bottom: 0; }
 .section-head .rule {
   flex: 1; height: 1px;
   background: linear-gradient(90deg, var(--line-2), transparent);
