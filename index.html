@@ -65,26 +65,26 @@
 
 <!-- ══ 列表 ═════════════════════════════════════════════════════════════ -->
 <main class="wrap">
-  <section id="continueSection" hidden>
+  <section id="continueSection" class="is-folded" hidden>
     <div class="section-head">
       <h2>继续观看</h2>
       <span class="rule"></span>
       <span class="count" id="continueCount"></span>
-      <button class="sec-fold" id="continueFold" type="button" aria-expanded="true" aria-controls="continueGrid" title="折叠/展开"></button>
+      <button class="sec-fold" id="continueFold" type="button" aria-expanded="false" aria-controls="continueGrid" title="折叠/展开"></button>
     </div>
-    <div class="sec-body" id="continueBody">
+    <div class="sec-body" id="continueBody" hidden>
       <div class="grid" id="continueGrid"></div>
     </div>
   </section>
 
-  <section id="favSection" hidden>
+  <section id="favSection" class="is-folded" hidden>
     <div class="section-head">
       <h2>已收藏</h2>
       <span class="rule"></span>
       <span class="count" id="favCount"></span>
-      <button class="sec-fold" id="favFold" type="button" aria-expanded="true" aria-controls="favGrid" title="折叠/展开"></button>
+      <button class="sec-fold" id="favFold" type="button" aria-expanded="false" aria-controls="favGrid" title="折叠/展开"></button>
     </div>
-    <div class="sec-body" id="favBody">
+    <div class="sec-body" id="favBody" hidden>
       <div class="grid" id="favGrid"></div>
     </div>
   </section>

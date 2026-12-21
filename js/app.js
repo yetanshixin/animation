@@ -17,7 +17,8 @@
   };
 
   /* ── 继续观看 / 已收藏 折叠 ──────────────────────────────────────── */
-  const folded = { continue: false, fav: false };
+  // 常态默认折叠；只有用户手动点击或进入搜索/筛选状态时才折叠，不自动展开
+  const folded = { continue: true, fav: true };
   const FOLD_TARGETS = {
     continue: { sec: "#continueSection", body: "#continueBody", btn: "#continueFold" },
     fav: { sec: "#favSection", body: "#favBody", btn: "#favFold" },
@@ -256,12 +257,11 @@
   function renderList() {
     const list = allAnimes();
     const out = applySort(filtered(list));
-    // 搜索或任一筛选条件（类型 / TV·剧场版）不是「全部」时，自动折叠「继续观看」「已收藏」两栏；
-    // 回到未搜索且全部筛选时自动展开（仅在筛选状态切换的那一刻触发）
+    // 搜索或任一筛选条件（类型 / TV·剧场版）不是「全部」时，自动折叠「继续观看」「已收藏」两栏（不自动展开）
     const filtering = state.query.trim().length > 0 || state.kind !== "全部" || state.genre !== "全部";
-    if (state.prevFiltering !== null && state.prevFiltering !== filtering) {
-      setFold("continue", filtering);
-      setFold("fav", filtering);
+    if (filtering && state.prevFiltering !== true) {
+      setFold("continue", true);
+      setFold("fav", true);
     }
     state.prevFiltering = filtering;
     const cs = $("#continueSection"), fs = $("#favSection");
