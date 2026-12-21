@@ -73,39 +73,95 @@
     $("#heroTag").innerHTML = `${ICON.fire}<span>精选推荐</span>`;
   }
 
-  /* ── Hero ─────────────────────────────────────────────────────────── */
-  function paintHero(list) {
-    const featured = list.find((a) => a.featured) || list[0];
-    const hero = $("#hero");
-    if (!featured) { hero.hidden = true; return; }
-    hero.hidden = false;
+  /* ── Hero 轮播 ───────────────────────────────────────────────────── */
+  const HERO_SLIDE_MS = 6500;
+  const heroState = { list: [], idx: 0, timer: 0, paused: false };
 
+  function paintHeroSlide(a) {
     const heroImg = $("#heroImg");
-    heroImg.dataset.chain = (featured.bannerChain || []).join("|");
+    heroImg.dataset.chain = (a.bannerChain || []).join("|");
     heroImg.dataset.i = "0";
     heroImg.onerror = () => coverFallback(heroImg);
-    heroImg.src = featured.banner;
-    heroImg.alt = featured.title;
-    $("#heroTitle").textContent = featured.title;
+    heroImg.src = a.banner;
+    heroImg.alt = a.title;
 
+    $("#heroTitle").textContent = a.title;
     const meta = [
-      featured.year ? `${featured.year}${featured.season ? "·" + featured.season : ""}` : "",
-      featured.rating ? `<span class="rating">★ ${featured.rating}</span>` : "",
-      `共 ${featured.total} 集`,
-      featured.status || "",
-      ...featured.genres.slice(0, 3),
+      a.year ? `${a.year}${a.season ? "·" + a.season : ""}` : "",
+      a.rating ? `<span class="rating">★ ${a.rating}</span>` : "",
+      `共 ${a.total} 集`,
+      a.status || "",
+      ...a.genres.slice(0, 3),
     ].filter(Boolean);
+    $("#heroMeta").innerHTML = meta.map((m) => `<span>${m}</span>`).join('<span class="dot"></span>');
+    $("#heroSummary").textContent = a.summary || "暂无简介。";
+    $("#heroPlayIco").innerHTML = ICON.play;
+    $("#heroDetailIco").innerHTML = ICON.info;
+    $("#heroTag").innerHTML = `${ICON.fire}<span>精选推荐</span>`;
 
-    $("#heroMeta").innerHTML = meta
-      .map((m) => `<span>${m}</span>`)
-      .join('<span class="dot"></span>');
+    const last = Store.lastEp(a.id) || 1;
+    $("#heroPlay").href = `watch.html?id=${encodeURIComponent(a.id)}&ep=${last}`;
+    $("#heroDetail").href = `watch.html?id=${encodeURIComponent(a.id)}`;
 
-    $("#heroSummary").textContent = featured.summary || "暂无简介。";
+    paintHeroDots();
+  }
 
-    // 有观看记录就从上次那集继续，否则从第 1 集
-    const last = Store.lastEp(featured.id) || 1;
-    $("#heroPlay").href  = `watch.html?id=${encodeURIComponent(featured.id)}&ep=${last}`;
-    $("#heroDetail").href = `watch.html?id=${encodeURIComponent(featured.id)}`;
+  function paintHeroDots() {
+    const box = $("#heroDots");
+    if (!box) return;
+    box.innerHTML = heroState.list.map((a, i) =>
+      `<button type="button" class="${i === heroState.idx ? "active" : ""}" data-i="${i}" aria-label="第 ${i + 1} 张：${esc(a.title)}"></button>`
+    ).join("");
+  }
+
+  function heroShow(i) {
+    const n = heroState.list.length;
+    if (!n) return;
+    heroState.idx = ((i % n) + n) % n;
+    paintHeroSlide(heroState.list[heroState.idx]);
+    heroRestart();
+  }
+
+  function heroRestart() {
+    clearInterval(heroState.timer);
+    if (heroState.list.length > 1 && !heroState.paused) {
+      heroState.timer = setInterval(() => heroShow(heroState.idx + 1), HERO_SLIDE_MS);
+    }
+  }
+
+  function paintHero(list) {
+    const hero = $("#hero");
+    // 轮播池：优先 featured，再补高分/高热度作品，去重后最多取 8 部
+    const seen = new Set();
+    const pool = [];
+    const add = (a) => { if (a && !seen.has(a.id)) { seen.add(a.id); pool.push(a); } };
+    list.filter((a) => a.featured).forEach(add);
+    list.slice().sort((a, b) => (b.rating || 0) - (a.rating || 0)).forEach(add);
+    list.filter((a) => a.rating && a.rating >= 9).forEach(add);
+    list.slice().sort((a, b) => String(a.id).localeCompare(String(b.id))).forEach(add);
+    heroState.list = pool.slice(0, 8);
+    if (!heroState.list.length) { hero.hidden = true; return; }
+    hero.hidden = false;
+
+    const dotBox = $("#heroDots");
+    $("#heroPrev").innerHTML = ICON.arrowL;
+    $("#heroNext").innerHTML = ICON.arrowR;
+    $("#heroPrev").onclick = () => heroShow(heroState.idx - 1);
+    $("#heroNext").onclick = () => heroShow(heroState.idx + 1);
+    if (dotBox) {
+      dotBox.onclick = (e) => {
+        const b = e.target.closest("button[data-i]");
+        if (!b) return;
+        heroShow(Number(b.dataset.i));
+      };
+    }
+
+    const inner = $("#heroInner");
+    if (inner) {
+      inner.onmouseenter = () => { heroState.paused = true; clearInterval(heroState.timer); };
+      inner.onmouseleave = () => { heroState.paused = false; heroRestart(); };
+    }
+    heroShow(0);
   }
 
   /* ── 筛选条 ───────────────────────────────────────────────────────── */

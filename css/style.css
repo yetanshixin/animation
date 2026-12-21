@@ -260,6 +260,45 @@ button { font: inherit; color: inherit; cursor: pointer; }
   overflow: hidden;
 }
 .hero-cta { display: flex; flex-wrap: wrap; gap: 10px; }
+/* Hero 轮播控件 */
+.hero-bg { z-index: 0; }
+.hero-bg img { transition: opacity .35s var(--ease); }
+.hero-nav {
+  position: absolute; bottom: clamp(12px, 2.6vw, 20px); z-index: 3;
+  width: 34px; height: 34px;
+  display: grid; place-items: center;
+  border: 1px solid var(--line-2);
+  border-radius: 50%;
+  background: rgba(10,10,16,.55);
+  color: var(--text);
+  backdrop-filter: blur(8px);
+  opacity: .8;
+  transition: .18s var(--ease);
+}
+.hero-nav:hover { opacity: 1; background: rgba(10,10,16,.8); transform: scale(1.06); }
+.hero-nav.next { right: clamp(14px, 3vw, 24px); }
+.hero-nav.prev { right: calc(clamp(14px, 3vw, 24px) + 42px); }
+.hero-nav svg { width: 18px; height: 18px; }
+.hero-dots {
+  position: absolute;
+  right: calc(clamp(14px, 3vw, 24px) + 92px);
+  bottom: clamp(15px, 2.9vw, 23px); z-index: 3;
+  display: flex; gap: 6px; align-items: center;
+}
+.hero-dots button {
+  width: 8px; height: 8px; padding: 0;
+  border: 0; border-radius: 50%;
+  background: rgba(255,255,255,.35);
+  transition: .2s var(--ease);
+}
+.hero-dots button:hover { background: rgba(255,255,255,.7); }
+.hero-dots button.active { width: 20px; border-radius: 99px; background: #fff; }
+@media (max-width: 480px) {
+  .hero-nav { width: 30px; height: 30px; }
+  .hero-nav.prev { right: calc(clamp(14px, 3vw, 24px) + 36px); }
+  .hero-dots { right: calc(clamp(14px, 3vw, 24px) + 78px); }
+}
+
 
 /* ── 按钮 ─────────────────────────────────────────────────────────────── */
 .btn {
