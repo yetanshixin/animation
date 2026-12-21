@@ -3,6 +3,14 @@
  * 由片源每集实际时长汇总（新增动漫后记得补一条）
  * ==========================================================================*/
 window.__ANIME_DURATIONS__ = {
+  "ben-10-secret-of-the-omnitrix-2007": 4257,
+  "mob-psycho-100-s2": 20320,
+  "mob-psycho-100": 17417,
+  "ben-10-s4": 13634,
+  "ben-10-s3": 17743,
+  "ben-10-s2": 17616,
+  "ben-10-s1": 17743,
+  "astro-boy-2003": 70835,
   "101-dalmatians-1961": 4756,
   "101-dalmatians-2-patches-london-adventure-2003": 4437,
   "a-bugs-life-1998": 5693,
