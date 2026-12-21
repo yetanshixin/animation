@@ -1873,5 +1873,277 @@
         "lang": "zh"
       }
     ]
+  },
+  "mob-psycho-100": {
+    "1": [
+      {
+        "src": "mob-psycho-100-ep001.vtt",
+        "label": "简日",
+        "lang": "zh"
+      }
+    ],
+    "2": [
+      {
+        "src": "mob-psycho-100-ep002.vtt",
+        "label": "简日",
+        "lang": "zh"
+      }
+    ],
+    "3": [
+      {
+        "src": "mob-psycho-100-ep003.vtt",
+        "label": "简日",
+        "lang": "zh"
+      }
+    ],
+    "4": [
+      {
+        "src": "mob-psycho-100-ep004.vtt",
+        "label": "简日",
+        "lang": "zh"
+      }
+    ],
+    "5": [
+      {
+        "src": "mob-psycho-100-ep005.vtt",
+        "label": "简日",
+        "lang": "zh"
+      }
+    ],
+    "6": [
+      {
+        "src": "mob-psycho-100-ep006.vtt",
+        "label": "简日",
+        "lang": "zh"
+      }
+    ],
+    "7": [
+      {
+        "src": "mob-psycho-100-ep007.vtt",
+        "label": "简日",
+        "lang": "zh"
+      }
+    ],
+    "8": [
+      {
+        "src": "mob-psycho-100-ep008.vtt",
+        "label": "简日",
+        "lang": "zh"
+      }
+    ],
+    "9": [
+      {
+        "src": "mob-psycho-100-ep009.vtt",
+        "label": "简日",
+        "lang": "zh"
+      }
+    ],
+    "10": [
+      {
+        "src": "mob-psycho-100-ep010.vtt",
+        "label": "简日",
+        "lang": "zh"
+      }
+    ],
+    "11": [
+      {
+        "src": "mob-psycho-100-ep011.vtt",
+        "label": "简日",
+        "lang": "zh"
+      }
+    ],
+    "12": [
+      {
+        "src": "mob-psycho-100-ep012.vtt",
+        "label": "简日",
+        "lang": "zh"
+      }
+    ]
+  },
+  "mob-psycho-100-s2": {
+    "1": [
+      {
+        "src": "mob-psycho-100-s2-ep001.vtt",
+        "label": "简日",
+        "lang": "zh"
+      }
+    ],
+    "2": [
+      {
+        "src": "mob-psycho-100-s2-ep002.vtt",
+        "label": "简日",
+        "lang": "zh"
+      }
+    ],
+    "3": [
+      {
+        "src": "mob-psycho-100-s2-ep003.vtt",
+        "label": "简日",
+        "lang": "zh"
+      }
+    ],
+    "4": [
+      {
+        "src": "mob-psycho-100-s2-ep004.vtt",
+        "label": "简日",
+        "lang": "zh"
+      }
+    ],
+    "5": [
+      {
+        "src": "mob-psycho-100-s2-ep005.vtt",
+        "label": "简日",
+        "lang": "zh"
+      }
+    ],
+    "6": [
+      {
+        "src": "mob-psycho-100-s2-ep006.vtt",
+        "label": "简日",
+        "lang": "zh"
+      }
+    ],
+    "7": [
+      {
+        "src": "mob-psycho-100-s2-ep007.vtt",
+        "label": "简日",
+        "lang": "zh"
+      }
+    ],
+    "8": [
+      {
+        "src": "mob-psycho-100-s2-ep008.vtt",
+        "label": "简日",
+        "lang": "zh"
+      }
+    ],
+    "9": [
+      {
+        "src": "mob-psycho-100-s2-ep009.vtt",
+        "label": "简日",
+        "lang": "zh"
+      }
+    ],
+    "10": [
+      {
+        "src": "mob-psycho-100-s2-ep010.vtt",
+        "label": "简日",
+        "lang": "zh"
+      }
+    ],
+    "11": [
+      {
+        "src": "mob-psycho-100-s2-ep011.vtt",
+        "label": "简日",
+        "lang": "zh"
+      }
+    ],
+    "12": [
+      {
+        "src": "mob-psycho-100-s2-ep012.vtt",
+        "label": "简日",
+        "lang": "zh"
+      }
+    ],
+    "13": [
+      {
+        "src": "mob-psycho-100-s2-ep013.vtt",
+        "label": "简日",
+        "lang": "zh"
+      }
+    ],
+    "14": [
+      {
+        "src": "mob-psycho-100-s2-ep014.vtt",
+        "label": "简体",
+        "lang": "zh"
+      }
+    ]
+  },
+  "mob-psycho-100-s3": {
+    "1": [
+      {
+        "src": "mob-psycho-100-s3-ep001.vtt",
+        "label": "简体",
+        "lang": "zh"
+      }
+    ],
+    "2": [
+      {
+        "src": "mob-psycho-100-s3-ep002.vtt",
+        "label": "简体",
+        "lang": "zh"
+      }
+    ],
+    "3": [
+      {
+        "src": "mob-psycho-100-s3-ep003.vtt",
+        "label": "简体",
+        "lang": "zh"
+      }
+    ],
+    "4": [
+      {
+        "src": "mob-psycho-100-s3-ep004.vtt",
+        "label": "简体",
+        "lang": "zh"
+      }
+    ],
+    "5": [
+      {
+        "src": "mob-psycho-100-s3-ep005.vtt",
+        "label": "简体",
+        "lang": "zh"
+      }
+    ],
+    "6": [
+      {
+        "src": "mob-psycho-100-s3-ep006.vtt",
+        "label": "简体",
+        "lang": "zh"
+      }
+    ],
+    "7": [
+      {
+        "src": "mob-psycho-100-s3-ep007.vtt",
+        "label": "简体",
+        "lang": "zh"
+      }
+    ],
+    "8": [
+      {
+        "src": "mob-psycho-100-s3-ep008.vtt",
+        "label": "简体",
+        "lang": "zh"
+      }
+    ],
+    "9": [
+      {
+        "src": "mob-psycho-100-s3-ep009.vtt",
+        "label": "简体",
+        "lang": "zh"
+      }
+    ],
+    "10": [
+      {
+        "src": "mob-psycho-100-s3-ep010.vtt",
+        "label": "简体",
+        "lang": "zh"
+      }
+    ],
+    "11": [
+      {
+        "src": "mob-psycho-100-s3-ep011.vtt",
+        "label": "简体",
+        "lang": "zh"
+      }
+    ],
+    "12": [
+      {
+        "src": "mob-psycho-100-s3-ep012.vtt",
+        "label": "简体",
+        "lang": "zh"
+      }
+    ]
   }
 }
