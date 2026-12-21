@@ -78,7 +78,7 @@
   const heroState = { list: [], idx: 0, timer: 0, paused: false, seq: 0 };
   const heroLayers = { cur: null, other: null };
 
-  // 双层图片做交叉淡入淡出：一个在显示，另一个预加载下一张
+  // 双层图片做左右滑动：一个在显示，另一个预加载下一张
   function initHeroLayers() {
     if (heroLayers.cur) return;
     const bg = document.querySelector(".hero-bg");
@@ -130,8 +130,9 @@
   }
 
   function paintHeroSlide(a, dir) {
+    const d = dir || 1;
     paintHeroBody(a);
-    heroEnter(dir || 1);
+    heroEnter(d);
     paintHeroDots();
 
     initHeroLayers();
@@ -139,18 +140,28 @@
     const next = heroLayers.other;
     if (!cur || !next) return;
     const seq = ++heroState.seq;
-    next.classList.remove("is-active");
     paintHeroImg(next, a);
     let swapped = false;
     const swap = () => {
       if (swapped || seq !== heroState.seq) return;
       swapped = true;
+      // 新图先无动画放到屏外一侧，再与旧图一起水平滑动
+      next.classList.add("no-anim");
+      next.classList.remove("is-active", "pos-left", "pos-right");
+      next.classList.add(d < 0 ? "pos-left" : "pos-right");
+      void next.offsetWidth; // 让新位置立即生效，再开启动画
+      next.classList.remove("no-anim");
+      cur.classList.remove("pos-left", "pos-right");
+      cur.classList.add(d < 0 ? "pos-right" : "pos-left");
       next.classList.add("is-active");
       cur.classList.remove("is-active");
+      requestAnimationFrame(() => {
+        next.classList.remove("pos-left", "pos-right");
+      });
       heroLayers.cur = next;
       heroLayers.other = cur;
     };
-    // 新图解码完再淡入；加载慢时最多等 450ms，不卡住切换
+    // 新图解码完再滑入；加载慢时最多等 450ms，不卡住切换
     if (next.complete && next.naturalWidth) {
       swap();
     } else {
