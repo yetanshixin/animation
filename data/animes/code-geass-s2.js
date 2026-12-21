@@ -1,8 +1,8 @@
-/* 反叛的鲁路修 R2 —— Code Geass: Lelouch of the Rebellion R2 (2008)
+/* 反叛的鲁路修 第二季 —— Code Geass: Lelouch of the Rebellion R2 (2008)
  * 封面按约定自动读取：assets/cover/code-geass-s2.jpg */
 registerAnime({
   "id": "code-geass-s2",
-  "title": "反叛的鲁路修 R2",
+  "title": "反叛的鲁路修 第二季",
   "titleRomaji": "Code Geass: Lelouch of the Rebellion R2",
   "year": 2008,
   "genres": [

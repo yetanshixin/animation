@@ -1,8 +1,8 @@
-/* 反叛的鲁路修 —— Code Geass: Lelouch of the Rebellion (2006)
+/* 反叛的鲁路修 第一季 —— Code Geass: Lelouch of the Rebellion (2006)
  * 封面按约定自动读取：assets/cover/code-geass-s1.jpg */
 registerAnime({
   "id": "code-geass-s1",
-  "title": "反叛的鲁路修",
+  "title": "反叛的鲁路修 第一季",
   "titleRomaji": "Code Geass: Lelouch of the Rebellion",
   "year": 2006,
   "genres": [

@@ -1,8 +1,8 @@
-/* 命运石之门 —— Steins;Gate (2011)
+/* 命运石之门 第一季 —— Steins;Gate (2011)
  * 封面按约定自动读取：assets/cover/steins-gate.jpg */
 registerAnime({
   "id": "steins-gate",
-  "title": "命运石之门",
+  "title": "命运石之门 第一季",
   "titleRomaji": "Steins;Gate",
   "year": 2011,
   "genres": [

@@ -75,16 +75,41 @@
 
   /* ── Hero 轮播 ───────────────────────────────────────────────────── */
   const HERO_SLIDE_MS = 6500;
-  const heroState = { list: [], idx: 0, timer: 0, paused: false };
+  const heroState = { list: [], idx: 0, timer: 0, paused: false, seq: 0 };
+  const heroLayers = { cur: null, other: null };
 
-  function paintHeroSlide(a) {
-    const heroImg = $("#heroImg");
-    heroImg.dataset.chain = (a.bannerChain || []).join("|");
-    heroImg.dataset.i = "0";
-    heroImg.onerror = () => coverFallback(heroImg);
-    heroImg.src = a.banner;
-    heroImg.alt = a.title;
+  // 双层图片做交叉淡入淡出：一个在显示，另一个预加载下一张
+  function initHeroLayers() {
+    if (heroLayers.cur) return;
+    const bg = document.querySelector(".hero-bg");
+    const img = $("#heroImg");
+    if (!bg || !img) return;
+    const b = document.createElement("img");
+    b.id = "heroImgB";
+    b.alt = "";
+    b.decoding = "async";
+    bg.appendChild(b);
+    heroLayers.cur = img;
+    heroLayers.other = b;
+  }
 
+  function paintHeroImg(layer, a) {
+    layer.dataset.chain = (a.bannerChain || []).join("|");
+    layer.dataset.i = "0";
+    layer.onerror = () => coverFallback(layer);
+    layer.src = a.banner;
+    layer.alt = a.title;
+  }
+
+  function heroEnter(dir) {
+    const inner = $("#heroInner");
+    if (!inner) return;
+    inner.classList.remove("hero-in-next", "hero-in-prev");
+    void inner.offsetWidth; // 强制回流，让入场动画每次都能重放
+    inner.classList.add(dir < 0 ? "hero-in-prev" : "hero-in-next");
+  }
+
+  function paintHeroBody(a) {
     $("#heroTitle").textContent = a.title;
     const meta = [
       a.year ? `${a.year}${a.season ? "·" + a.season : ""}` : "",
@@ -102,8 +127,37 @@
     const last = Store.lastEp(a.id) || 1;
     $("#heroPlay").href = `watch.html?id=${encodeURIComponent(a.id)}&ep=${last}`;
     $("#heroDetail").href = `watch.html?id=${encodeURIComponent(a.id)}`;
+  }
 
+  function paintHeroSlide(a, dir) {
+    paintHeroBody(a);
+    heroEnter(dir || 1);
     paintHeroDots();
+
+    initHeroLayers();
+    const cur = heroLayers.cur;
+    const next = heroLayers.other;
+    if (!cur || !next) return;
+    const seq = ++heroState.seq;
+    next.classList.remove("is-active");
+    paintHeroImg(next, a);
+    let swapped = false;
+    const swap = () => {
+      if (swapped || seq !== heroState.seq) return;
+      swapped = true;
+      next.classList.add("is-active");
+      cur.classList.remove("is-active");
+      heroLayers.cur = next;
+      heroLayers.other = cur;
+    };
+    // 新图解码完再淡入；加载慢时最多等 450ms，不卡住切换
+    if (next.complete && next.naturalWidth) {
+      swap();
+    } else {
+      next.addEventListener("load", swap, { once: true });
+      next.addEventListener("error", swap, { once: true });
+      setTimeout(swap, 450);
+    }
   }
 
   function paintHeroDots() {
@@ -114,18 +168,20 @@
     ).join("");
   }
 
-  function heroShow(i) {
+  function heroShow(i, dir) {
     const n = heroState.list.length;
     if (!n) return;
-    heroState.idx = ((i % n) + n) % n;
-    paintHeroSlide(heroState.list[heroState.idx]);
+    const prev = heroState.idx;
+    const next = ((i % n) + n) % n;
+    heroState.idx = next;
+    paintHeroSlide(heroState.list[next], dir != null ? dir : (next >= prev ? 1 : -1));
     heroRestart();
   }
 
   function heroRestart() {
     clearInterval(heroState.timer);
     if (heroState.list.length > 1 && !heroState.paused) {
-      heroState.timer = setInterval(() => heroShow(heroState.idx + 1), HERO_SLIDE_MS);
+      heroState.timer = setInterval(() => heroShow(heroState.idx + 1, 1), HERO_SLIDE_MS);
     }
   }
 
@@ -134,31 +190,46 @@
   // 同一部动画的多季归到同一个系列键，季号用于挑出第一季
   function heroSeries(a) {
     const id = String(a.id || "");
-    let m = id.match(/^(.*?)-s(\d+)$/i);
-    if (m) return { key: m[1], season: Number(m[2]) };
-    if (/^.*-0$/.test(id)) return { key: id.slice(0, -2), season: 2 };
     const title = String(a.title || "");
-    m = title.match(/第\s*([一二三四五六七八九十\d]+)\s*季|Season\s*(\d+)/i);
-    if (m) {
-      const raw = m[1] || m[2];
-      const n = /^\d+$/.test(raw) ? Number(raw) : CN_SEASON[raw];
-      if (n) {
-        const base = title.replace(m[0], "").replace(/[\s·:：\-()（）]+$/g, "").trim();
-        return { key: "t:" + (base || id), season: n };
-      }
+    let season = 0;
+    let titleBase = "";
+    const tm = title.match(/第\s*([一二三四五六七八九十\d]+)\s*季|Season\s*(\d+)/i);
+    if (tm) {
+      const raw = tm[1] || tm[2];
+      season = /^\d+$/.test(raw) ? Number(raw) : CN_SEASON[raw] || 0;
+      titleBase = title.replace(tm[0], "").replace(/[\s·:：\-()（）]+$/g, "").trim();
     }
-    return { key: id, season: 1 };
+    let m = id.match(/^(.*?)-s(\d+)$/i);
+    if (m) return { key: "id:" + m[1], idBase: m[1], titleBase, season: season || Number(m[2]) };
+    if (/^.*-0$/.test(id)) {
+      const base = id.slice(0, -2);
+      return { key: "id:" + base, idBase: base, titleBase: titleBase || title.replace(/\s*0$/, "").trim(), season: season || 2 };
+    }
+    return { key: titleBase ? "t:" + titleBase : "id:" + id, idBase: "", titleBase, season: season || 1 };
   }
 
   function paintHero(list) {
     const hero = $("#hero");
+    const infos = {};
+    list.forEach((a) => { infos[a.id] = heroSeries(a); });
+    // 标题带「第X季」但 id 无 -sN 的条目（如 灵能百分百 第一季），按标题基准并回对应的 id 系列
+    const byTitle = {};
+    list.forEach((a) => {
+      const s = infos[a.id];
+      if (s.idBase && s.titleBase) byTitle["t:" + s.titleBase] = s.key;
+    });
+    const keyOf = (a) => {
+      const s = infos[a.id];
+      return byTitle[s.key] || s.key;
+    };
     // 多季动画只推荐第一季（季号最小、年份最早）
     const seriesFirst = {};
     list.forEach((a) => {
-      const s = heroSeries(a);
-      const cur = seriesFirst[s.key];
+      const s = infos[a.id];
+      const key = keyOf(a);
+      const cur = seriesFirst[key];
       if (!cur || s.season < cur.season || (s.season === cur.season && (a.year || 9999) < (cur.year || 9999))) {
-        seriesFirst[s.key] = { id: a.id, season: s.season, year: a.year || 9999 };
+        seriesFirst[key] = { id: a.id, season: s.season, year: a.year || 9999 };
       }
     });
     // 轮播池：优先 featured，再补高分/高热度作品，去重后最多取 8 部
@@ -166,7 +237,7 @@
     const pool = [];
     const add = (a) => {
       if (!a || seen.has(a.id)) return;
-      if ((seriesFirst[heroSeries(a).key] || {}).id !== a.id) return;
+      if ((seriesFirst[keyOf(a)] || {}).id !== a.id) return;
       seen.add(a.id);
       pool.push(a);
     };
@@ -181,13 +252,14 @@
     const dotBox = $("#heroDots");
     $("#heroPrev").innerHTML = ICON.arrowL;
     $("#heroNext").innerHTML = ICON.arrowR;
-    $("#heroPrev").onclick = () => heroShow(heroState.idx - 1);
-    $("#heroNext").onclick = () => heroShow(heroState.idx + 1);
+    $("#heroPrev").onclick = () => heroShow(heroState.idx - 1, -1);
+    $("#heroNext").onclick = () => heroShow(heroState.idx + 1, 1);
     if (dotBox) {
       dotBox.onclick = (e) => {
         const b = e.target.closest("button[data-i]");
         if (!b) return;
-        heroShow(Number(b.dataset.i));
+        const i = Number(b.dataset.i);
+        heroShow(i, i >= heroState.idx ? 1 : -1);
       };
     }
 

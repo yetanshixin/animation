@@ -1,8 +1,8 @@
-/* 拳愿阿修罗 —— Kengan Ashura (2019)
+/* 拳愿阿修罗 第一季 —— Kengan Ashura (2019)
  * 封面按约定自动读取：assets/cover/kengan-ashura-s1.jpg */
 registerAnime({
   "id": "kengan-ashura-s1",
-  "title": "拳愿阿修罗",
+  "title": "拳愿阿修罗 第一季",
   "titleRomaji": "Kengan Ashura",
   "year": 2019,
   "genres": [

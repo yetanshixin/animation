@@ -1,8 +1,8 @@
-/* 灵能百分百 —— Mob Psycho 100 (2016)
+/* 灵能百分百 第一季 —— Mob Psycho 100 (2016)
  * 封面按约定自动读取：assets/cover/mob-psycho-100.jpg */
 registerAnime({
   "id": "mob-psycho-100",
-  "title": "灵能百分百",
+  "title": "灵能百分百 第一季",
   "titleRomaji": "Mob Psycho 100",
   "year": 2016,
   "genres": [
