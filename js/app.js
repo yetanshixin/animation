@@ -371,13 +371,18 @@
     box.onclick = (e) => {
       const c = e.target.closest(".chip");
       if (!c) return;
+      if (state.sort === c.dataset.s) return;
       state.sort = c.dataset.s;
       $$("#sortOpts .chip").forEach((x) => x.setAttribute("aria-pressed", String(x === c)));
+      setFold("continue", true);
+      setFold("fav", true);
       renderList();
     };
     dir.onclick = () => {
       state.sortDir = state.sortDir === "asc" ? "desc" : "asc";
       paintSortDir();
+      setFold("continue", true);
+      setFold("fav", true);
       renderList();
     };
     paintSortDir();
