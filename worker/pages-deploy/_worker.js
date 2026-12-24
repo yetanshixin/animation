@@ -3,7 +3,7 @@
  * 部署后地址：https://<worker>.workers.dev/<tag>/<file>
  */
 export default {
-  async fetch(request) {
+  async fetch(request, env) {
     try {
       const url = new URL(request.url);
       const cors = {
@@ -12,6 +12,48 @@ export default {
         "Access-Control-Allow-Headers": "Range, If-Range",
         "Access-Control-Expose-Headers": "Content-Length, Content-Range, Accept-Ranges",
       };
+
+      // 共享弹幕接口：GET/POST /dm/<id>/<ep>（需要绑定 KV：变量名 DM_KV）
+      const parts0 = url.pathname.replace(/^\/+/, "").split("/").filter(Boolean);
+      if (parts0[0] === "dm") {
+        const dmCors = { ...cors, "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+          "Access-Control-Allow-Headers": "Content-Type" };
+        if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: dmCors });
+        const id = parts0[1] || "", ep = parts0[2] || "";
+        if (!/^[\w-]+$/.test(id) || !/^\d+$/.test(ep)) {
+          return new Response("Bad dm path", { status: 400, headers: dmCors });
+        }
+        if (!env || !env.DM_KV) {
+          return new Response("DM_KV not bound", { status: 503, headers: dmCors });
+        }
+        const key = `dm:${id}:${ep}`;
+        try {
+          if (request.method === "GET") {
+            const data = (await env.DM_KV.get(key, "json")) || [];
+            return new Response(JSON.stringify(data), {
+              status: 200, headers: { ...dmCors, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
+            });
+          }
+          if (request.method === "POST") {
+            const body = await request.json();
+            const text = String(body?.text || "").slice(0, 80);
+            const t = Number(body?.t);
+            const mode = Number(body?.mode) || 0;
+            const color = /^#[0-9a-fA-F]{3,8}$/.test(body?.color || "") ? body.color : "#fff";
+            if (!text || !isFinite(t) || t < 0) return new Response("Bad body", { status: 400, headers: dmCors });
+            const cur = (await env.DM_KV.get(key, "json")) || [];
+            cur.push({ t: Math.round(t * 10) / 10, text, mode, color });
+            if (cur.length > 5000) cur.splice(0, cur.length - 5000);
+            await env.DM_KV.put(key, JSON.stringify(cur));
+            return new Response(JSON.stringify({ ok: true, n: cur.length }), {
+              status: 200, headers: { ...dmCors, "Content-Type": "application/json; charset=utf-8" },
+            });
+          }
+        } catch (e) {
+          return new Response("dm error: " + e.message, { status: 500, headers: dmCors });
+        }
+        return new Response("Method not allowed", { status: 405, headers: dmCors });
+      }
 
       if (request.method === "OPTIONS") {
         return new Response(null, { status: 204, headers: cors });

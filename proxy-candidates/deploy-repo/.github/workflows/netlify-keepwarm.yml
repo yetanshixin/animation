@@ -1,0 +1,41 @@
+name: netlify-keepwarm
+
+# 每 30 分钟打一次 Netlify 边缘函数，保持实例常热 + 让 CDN 有机会缓存
+# 说明：GitHub Actions 的定时任务在高负载时可能延迟几分钟，属正常。
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:        # 支持手动触发
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping proxy health endpoint
+        run: |
+          set -e
+          URL="https://anime-proxy-backup.netlify.app/__ping"
+          echo "PING $URL at $(date -u +%FT%TZ)"
+          CODE=$(curl -sS -o /tmp/ping.txt -w '%{http_code}' --max-time 25 "$URL")
+          echo "HTTP $CODE"
+          cat /tmp/ping.txt; echo
+          if [ "$CODE" != "200" ]; then
+            echo "::error::Netlify ping failed with $CODE"
+            exit 1
+          fi
+
+      - name: Warm a real range request
+        run: |
+          # 真实片段请求：让 Netlify 边缘到 GitHub 的出口连接也保持热
+          set +e
+          for i in 1 2 3; do
+            CODE=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 \
+              -r 0-262143 \
+              "https://anime-proxy-backup.netlify.app/ghibli/spirited-away-2001.mp4")
+            echo "range try $i => $CODE"
+            [ "$CODE" = "206" ] && exit 0
+            sleep 3
+          done
+          echo "::warning::Range warm-up did not reach 206 in 3 tries"
+          exit 0

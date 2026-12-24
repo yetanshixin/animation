@@ -45,5 +45,6 @@ registerAnime({
     "22": "死合",
     "23": "魔人",
     "24": "亲父"
-  }
+  },
+  "series": "kengan-ashura"
 });

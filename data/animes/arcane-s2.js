@@ -5,7 +5,11 @@ registerAnime({
   "title": "双城之战 第二季",
   "titleRomaji": "Arcane Season 2",
   "year": 2024,
-  "genres": ["奇幻", "动作", "冒险"],
+  "genres": [
+    "奇幻",
+    "动作",
+    "冒险"
+  ],
   "status": "已完结",
   "rating": 8.9,
   "studio": "Fortiche Production",
@@ -25,5 +29,6 @@ registerAnime({
     "7": "若只如初见",
     "8": "兜兜转转",
     "9": "指缝之泥"
-  }
+  },
+  "series": "arcane"
 });

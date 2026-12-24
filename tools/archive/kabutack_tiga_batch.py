@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""灵能百分百 S1(12) + S2(13) + OVA(1) + S3(12) 上传（4K HEVC 源 → 2160p H.264）：
-  python mob_batch.py plan      → 生成 _mob_plan.json
-  python mob_batch.py prepare   → 封面、字幕 VTT、数据文件、索引
-  python mob_batch.py run       → 转码 2160p + 边完成边上传（断点续传）
-  python mob_batch.py upload    → 只补传已完成
+"""铁甲小宝(52集) + 迪迦奥特曼(52集) 上传：
+  python kabutack_tiga_batch.py plan      → 生成 _kt_plan.json
+  python kabutack_tiga_batch.py prepare   → 封面、数据文件、索引
+  python kabutack_tiga_batch.py run       → 转码 1080p + 边完成边上传（断点续传）
+  python kabutack_tiga_batch.py upload    → 只补传已完成
 """
 import argparse
 import json
@@ -20,77 +20,48 @@ import urllib.parse
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
-ROOT = Path(__file__).parent
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 import transcode_any as T          # noqa: E402
 import release_upload as RU        # noqa: E402
 from add_anime import make_cover   # noqa: E402
 
-BASE = Path(r"D:/download/L-灵能百分百4K")
-S1_DIR = BASE / "灵能百分百 I"
-S2_DIR = BASE / "灵能百分百 II"
-S3_DIR = BASE / "灵能百分百 III"
-OUT_DIR = ROOT / "_transcoded" / "mob"
+KB_DIR = Path(r"H:/《铁甲小宝 ビーロボカブタック》 (1997)[国语配音]")
+TG_DIR = Path(r"H:/迪迦奥特曼中配典藏版52集全1080P高码率48.3G")
+OUT_DIR = ROOT / "_transcoded" / "kt"
 DONE_DIR = OUT_DIR / "_done"
-PLAN = ROOT / "_mob_plan.json"
-STATE = ROOT / "_mob_state.json"
-LOG = ROOT / "_mob_run.log"
-SUBS_DIR = ROOT / "assets" / "subs"
-SUBS_INDEX = SUBS_DIR / "index.json"
+PLAN = ROOT / "_kt_plan.json"
+STATE = ROOT / "_kt_state.json"
+LOG = ROOT / "_kt_run.log"
 ANIME_DIR = ROOT / "data" / "animes"
 INDEX = ANIME_DIR / "index.js"
-TITLES = ROOT / "_mob_titles.json"
+KB_TITLES = ROOT / "_kb_titles.json"      # 简体中文集标题
 FF = T.FFMPEG
 CNW = 0x08000000
 BUDGET = int(1.80 * 1024 ** 3)
 LIMIT = int(1.85 * 1024 ** 3)
-VIDEO_KBPS = 5000
+VIDEO_KBPS = 3500
 
 SERIES = [
     {
-        "id": "mob-psycho-100", "tag": "mob-psycho-100",
-        "title": "灵能百分百", "titleRomaji": "Mob Psycho 100", "year": 2016,
-        "genres": ["超能力", "搞笑", "校园", "动作"],
-        "studio": "BONES", "rating": 9.4,
-        "summary": "平凡的中学二年级少年影山茂夫，因其微弱的存在感与名字谐音被周遭称为「龙套」，但不起眼的他其实是强大的天生超能力者。他在巧舌如簧的灵能力者灵幻新隆手下帮忙驱灵，一边压抑着力量，一边在青春与麻烦中成长。",
-        "episodeCount": 12, "file": "mob-psycho-100-ep{ep3}.mp4",
-        "cover": str(ROOT / "_mob_s1_db.jpg"), "season": "s1", "dir": S1_DIR,
-        "subs": S1_DIR / "字幕备份",
+        "id": "kabutack-1997", "tag": "kabutack-1997",
+        "title": "铁甲小宝", "titleRomaji": "B-Robo Kabutack", "year": 1997,
+        "genres": ["特摄", "科幻", "喜剧", "冒险"],
+        "studio": "东映", "rating": 8.8,
+        "summary": "机器人博士高圆寺寅彦为了寻找能实现愿望的「和平星」，开发了 B 系列机器人后神秘失踪。三年后，少年高圆寺让遇到了机器人卡布达，与伙伴们一起踏上寻找和平星的旅程，并与蟑螂恶霸、鲨鱼辣椒等反派机器人展开一场场斗智斗勇的对决。",
+        "episodeCount": 52, "file": "kabutack-1997-ep{ep3}.mp4",
+        "cover": str(ROOT / "_kb_cover.jpg"),
     },
     {
-        "id": "mob-psycho-100-s2", "tag": "mob-psycho-100-s2",
-        "title": "灵能百分百 第二季", "titleRomaji": "Mob Psycho 100 II", "year": 2019,
-        "genres": ["超能力", "搞笑", "校园", "动作"],
-        "studio": "BONES", "rating": 9.5,
-        "summary": "想要过普通生活的中学二年生影山茂夫，通称「龙套」。拥有比任何人都要强大超能力的他，与师父灵幻新隆一起处理灵异委托；随着青春期感情静静累积，神秘组织「爪」再度现身，少年的命运迎来新的波澜。",
-        "episodeCount": 14, "file": "mob-psycho-100-s2-ep{ep3}.mp4",
-        "cover": str(ROOT / "_mob_s2_cover.jpg"), "season": "s2", "dir": S2_DIR,
-        "subs": S2_DIR / "字幕备份",
-    },
-    {
-        "id": "mob-psycho-100-s3", "tag": "mob-psycho-100-s3",
-        "title": "灵能百分百 第三季", "titleRomaji": "Mob Psycho 100 III", "year": 2022,
-        "genres": ["超能力", "搞笑", "校园", "动作"],
-        "studio": "BONES", "rating": 9.5,
-        "summary": "当某种数值来到「100」时，就会爆发的少年——龙套。外表极为普通，却是个强悍的超能力者。在神棍师父灵幻新隆经营的灵能咨询所帮忙处理委托的日子里，他所希望的安稳生活会到来吗？",
-        "episodeCount": 12, "file": "mob-psycho-100-s3-ep{ep3}.mp4",
-        "cover": str(ROOT / "_mob_s3_cover.jpg"), "season": "s3", "dir": S3_DIR,
-        "subs": S3_DIR / "字幕备份",
+        "id": "ultraman-tiga-1996", "tag": "ultraman-tiga-1996",
+        "title": "迪迦奥特曼", "titleRomaji": "Ultraman Tiga", "year": 1996,
+        "genres": ["特摄", "科幻", "动作", "冒险"],
+        "studio": "圆谷制作", "rating": 9.6,
+        "summary": "21 世纪初，地球和平联盟 TPC 的 GUTS 小队在调查陨石时空囊时得知大灾难将至。青年大古在危急关头化作光与金字塔中的光之巨人融合，成为迪迦奥特曼，与 GUTS 队员一同迎战接连出现的怪兽与外星人。",
+        "episodeCount": 52, "file": "ultraman-tiga-1996-ep{ep3}.mp4",
+        "cover": str(ROOT / "_tg_cover.jpg"),
     },
 ]
-
-# 字幕样式归类
-S1_CN_INLINE = {"Default"}
-S1_CN_SEP = {"OPC", "EDC", "INC"}
-S1_JP_SEP = {"OPJ", "EDJ", "INJ"}
-
-S2_CN_INLINE = {"Default", "Default - UP", "Default - UP2", "Default - UP3"}
-S2_CN_SEP = {"MobS2-OP-CHT", "MobS2-OP(2)-CHT", "MobS2-ED-CH"}
-S2_JP_SEP = {"MobS2-OP-UP", "MobS2-OP(2)-UP", "MobS2-ED-JP"}
-
-OVA_CN_INLINE = {"Main", "Flashback", "Flashback_Italics", "Italics", "Default"}
-
-S3_CN_INLINE = {"Default"}
 
 
 def log(msg):
@@ -103,134 +74,57 @@ def log(msg):
         pass
 
 
-# ────────────────────────── 字幕解析 ──────────────────────────
-def read_ass_text(path):
-    raw = Path(path).read_bytes()
-    if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
-        return raw.decode("utf-16", errors="replace")
-    return raw.decode("utf-8-sig", errors="replace")
-
-
-def ass_time(s):
-    m = re.match(r"(\d+):(\d+):(\d+(?:\.\d+)?)", s.strip())
-    if not m:
-        return 0.0
-    return int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3))
-
-
-def ass_plain(raw):
-    s = re.sub(r"\{[^}]*\}", "", raw)
-    s = s.replace(r"\N", "\n").replace(r"\n", "\n").replace(r"\h", " ")
-    lines = [ln.strip() for ln in s.split("\n")]
-    return "\n".join(x for x in lines if x)
-
-
-def vtt_time(t):
-    ms = max(0, int(round(t * 1000)))
-    h, ms = divmod(ms, 3600000)
-    m, ms = divmod(ms, 60000)
-    sec, ms = divmod(ms, 1000)
-    return f"{h:02d}:{m:02d}:{sec:02d}.{ms:03d}"
-
-
-def ass_to_cues(path, inline_set, cn_sep=frozenset(), jp_sep=frozenset()):
-    txt = read_ass_text(path)
-    cues = []
-    sep = {}
-    for line in txt.splitlines():
-        if not line.startswith("Dialogue:"):
-            continue
-        p = line.split(",", 9)
-        if len(p) < 10:
-            continue
-        st, en, style = ass_time(p[1]), ass_time(p[2]), p[3].strip()
-        if en <= st:
-            continue
-        text = ass_plain(p[9])
-        if not text:
-            continue
-        if style in inline_set:
-            cues.append([st, en, text])
-        elif style in cn_sep or style in jp_sep:
-            key = (round(st, 2), round(en, 2))
-            slot = sep.setdefault(key, {"cn": [], "jp": [], "t": (st, en)})
-            lines = [x.strip() for x in text.split("\n") if x.strip()]
-            (slot["cn"] if style in cn_sep else slot["jp"]).extend(lines)
-    for slot in sep.values():
-        lines = slot["cn"] + slot["jp"]
-        if lines:
-            cues.append([slot["t"][0], slot["t"][1], "\n".join(lines)])
-    cues.sort(key=lambda c: (c[0], c[1]))
-    out, seen = [], set()
-    for st, en, text in cues:
-        key = (round(st, 2), round(en, 2), text)
-        if key in seen:
-            continue
-        seen.add(key)
-        out.append((st, en, text))
-    return out
-
-
-def write_vtt(cues, dst):
-    parts = ["WEBVTT\n"]
-    for st, en, text in cues:
-        parts.append(f"{vtt_time(st)} --> {vtt_time(en)}\n{text}\n")
-    dst.write_text("\n".join(parts) + "\n", encoding="utf-8")
-
-
 # ────────────────────────── plan ──────────────────────────
 def build_plan():
     plan = {"series": []}
-    titles = json.loads(TITLES.read_text(encoding="utf-8"))
-    for s in SERIES:
-        items = []
-        if s["season"] == "s1":
-            ass_map = {}
-            for af in s["subs"].glob("S01E*.ass"):
-                am = re.search(r"S01E0?(\d+)\.ass$", af.name)
-                if am:
-                    ass_map[int(am.group(1))] = af
-            for f in sorted(s["dir"].glob("S01E*.mkv")):
-                m = re.search(r"S01E(\d+)", f.name)
-                ep = int(m.group(1))
-                items.append({"tag": s["tag"], "ep": ep, "title": titles["s1"][ep - 1],
-                              "name": s["file"].replace("{ep3}", f"{ep:03d}"),
-                              "src": str(f), "ass": str(ass_map[ep])})
-            items.sort(key=lambda x: x["ep"])
-        elif s["season"] == "s2":
-            for f in sorted(s["dir"].glob("*.mkv")):
-                m = re.match(r"\[(\d+|OVA)\]\.mkv$", f.name)
-                if not m:
-                    continue
-                key = m.group(1)
-                if key == "OVA":
-                    ep = 14
-                    title = "OVA ～第一回灵能相谈所犒劳旅行～"
-                else:
-                    ep = int(key)
-                    title = titles["s2"][ep - 1]
-                items.append({"tag": s["tag"], "ep": ep, "title": title,
-                              "name": s["file"].replace("{ep3}", f"{ep:03d}"),
-                              "src": str(f), "ass": str(s["subs"] / f"[{key}].ass")})
-            items.sort(key=lambda x: x["ep"])
-        else:
-            for f in sorted(s["dir"].glob("*.mkv")):
-                m = re.match(r"\[(\d+)\]\.mkv$", f.name)
-                if not m:
-                    continue
-                ep = int(m.group(1))
-                items.append({"tag": s["tag"], "ep": ep, "title": titles["s3"][ep - 1],
-                              "name": s["file"].replace("{ep3}", f"{ep:03d}"),
-                              "src": str(f), "ass": str(s["subs"] / f"[{ep:02d}].ass")})
-            items.sort(key=lambda x: x["ep"])
-        if len(items) != s["episodeCount"]:
-            sys.exit(f"{s['id']} 集数不符：{len(items)} != {s['episodeCount']}")
-        plan["series"].append({
-            "meta": {k: s[k] for k in ("id", "tag", "title", "titleRomaji", "year",
-                                       "genres", "studio", "rating", "summary",
-                                       "episodeCount", "file")},
-            "cover": s["cover"], "season": s["season"], "items": items,
+    kb_titles = {int(k): v for k, v in json.loads(KB_TITLES.read_text(encoding="utf-8")).items()}
+
+    # 铁甲小宝
+    s = SERIES[0]
+    items = []
+    for f in sorted(KB_DIR.glob("*.mkv")):
+        m = re.search(r"S01E(\d+)", f.name)
+        if not m:
+            continue
+        ep = int(m.group(1))
+        items.append({
+            "tag": s["tag"], "ep": ep, "title": kb_titles.get(ep, ""),
+            "name": s["file"].replace("{ep3}", f"{ep:03d}"),
+            "src": str(f),
         })
+    items.sort(key=lambda x: x["ep"])
+    if len(items) != s["episodeCount"]:
+        sys.exit(f"{s['id']} 集数不符：{len(items)}")
+    plan["series"].append({
+        "meta": {k: s[k] for k in ("id", "tag", "title", "titleRomaji", "year",
+                                   "genres", "studio", "rating", "summary",
+                                   "episodeCount", "file")},
+        "cover": s["cover"], "items": items,
+    })
+
+    # 迪迦奥特曼
+    s = SERIES[1]
+    items = []
+    for f in TG_DIR.glob("*.flv"):
+        m = re.match(r"(\d+)(.+)\.flv$", f.name)
+        if not m:
+            continue
+        ep = int(m.group(1))
+        items.append({
+            "tag": s["tag"], "ep": ep, "title": m.group(2).strip(),
+            "name": s["file"].replace("{ep3}", f"{ep:03d}"),
+            "src": str(f),
+        })
+    items.sort(key=lambda x: x["ep"])
+    if len(items) != s["episodeCount"]:
+        sys.exit(f"{s['id']} 集数不符：{len(items)}")
+    plan["series"].append({
+        "meta": {k: s[k] for k in ("id", "tag", "title", "titleRomaji", "year",
+                                   "genres", "studio", "rating", "summary",
+                                   "episodeCount", "file")},
+        "cover": s["cover"], "items": items,
+    })
+
     PLAN.write_text(json.dumps(plan, ensure_ascii=False, indent=1), encoding="utf-8")
     print("plan:", {s["meta"]["id"]: len(s["items"]) for s in plan["series"]})
     return plan
@@ -240,7 +134,7 @@ def load_plan():
     return json.loads(PLAN.read_text(encoding="utf-8"))
 
 
-# ────────────────────────── 数据 / 封面 / 字幕 ──────────────────────────
+# ────────────────────────── 数据 / 封面 ──────────────────────────
 def write_anime_js(s):
     m = s["meta"]
     data = {
@@ -272,39 +166,6 @@ def update_index(ids):
     print(f"index.js 已登记 {len(files)} 部")
 
 
-def prepare_subs(plan):
-    SUBS_DIR.mkdir(parents=True, exist_ok=True)
-    idx = json.loads(SUBS_INDEX.read_text(encoding="utf-8")) if SUBS_INDEX.exists() else {}
-    ok = 0
-    for s in plan["series"]:
-        aid = s["meta"]["id"]
-        season = s["season"]
-        ep_map = {}
-        for it in s["items"]:
-            ass = Path(it["ass"])
-            if season == "s1":
-                cues = ass_to_cues(ass, S1_CN_INLINE, S1_CN_SEP, S1_JP_SEP)
-                label = "简日"
-            elif season == "s2":
-                if it["ep"] == 14:
-                    cues = ass_to_cues(ass, OVA_CN_INLINE)
-                    label = "简体"
-                else:
-                    cues = ass_to_cues(ass, S2_CN_INLINE, S2_CN_SEP, S2_JP_SEP)
-                    label = "简日"
-            else:
-                cues = ass_to_cues(ass, S3_CN_INLINE)
-                label = "简体"
-            fname = it["name"][:-4] + ".vtt"
-            write_vtt(cues, SUBS_DIR / fname)
-            ep_map[str(it["ep"])] = [{"src": fname, "label": label, "lang": "zh"}]
-            ok += 1
-        idx[aid] = ep_map
-        print(f"[字幕] {aid}: {len(ep_map)} 集")
-    SUBS_INDEX.write_text(json.dumps(idx, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"字幕完成：{ok} 个 VTT")
-
-
 def prepare():
     if not PLAN.exists():
         plan = build_plan()
@@ -314,11 +175,10 @@ def prepare():
         make_cover(s["cover"], s["meta"]["id"])
         write_anime_js(s)
     update_index([s["meta"]["id"] for s in plan["series"]])
-    prepare_subs(plan)
     print("prepare 完成")
 
 
-# ────────────────────────── 转码 / 重封装 ──────────────────────────
+# ────────────────────────── 转码 ──────────────────────────
 def out_path(item):
     return OUT_DIR / item["name"]
 
@@ -348,9 +208,6 @@ def process_one(item):
     except OSError:
         pass
 
-    if item.get("kind") == "remux":
-        return process_remux(item, tmp, final, done)
-
     src = item["src"]
     dur, codec, w, h, hdr = T.probe(src)
     vidx, tracks = T.probe_streams(src)
@@ -361,7 +218,13 @@ def process_one(item):
     vkbps = target_kbps(dur, VIDEO_KBPS)
     for attempt in range(4):
         vf = "format=yuv420p"
-        hwdecs = ["hevc_cuvid", None] if codec == "hevc" else [None]
+        hwdecs = []
+        if codec == "hevc":
+            hwdecs = ["hevc_cuvid", None]
+        elif codec == "h264":
+            hwdecs = ["h264_cuvid", None]
+        else:
+            hwdecs = [None]
         ok = False
         r = None
         for hw in hwdecs:
@@ -408,42 +271,6 @@ def process_one(item):
         return "ok"
     log(f"[TC-FAIL] {item['name']} 重试耗尽")
     return "fail"
-
-
-def process_remux(item, tmp, final, done):
-    # 源已 1080p H.264 且硬字幕：视频流原样拷贝，只把 5.1 音轨转 AAC 128k 立体声并加 faststart
-    src = item["src"]
-    dur, codec, w, h, hdr = T.probe(src)
-    vidx, tracks = T.probe_streams(src)
-    pick = T.pick_audio(tracks)
-    if dur <= 0:
-        log(f"[TC-FAIL] {item['name']} 读不到时长")
-        return "fail"
-    cmd = [FF, "-y", "-hide_banner", "-loglevel", "error",
-           "-i", src, "-map", f"0:{vidx}"]
-    cmd += ["-map", f"0:{pick['idx']}"] if pick else ["-an"]
-    cmd += ["-sn", "-dn", "-map_chapters", "-1",
-            "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-ac", "2",
-            "-movflags", "+faststart", str(tmp)]
-    t0 = time.time()
-    r = subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace", creationflags=CNW)
-    if r.returncode != 0 or not tmp.exists():
-        log(f"[TC-FAIL] {item['name']} remux 失败: {r.stderr[-200:]}")
-        return "fail"
-    size = tmp.stat().st_size
-    od = T.probe_duration(str(tmp))
-    if size > LIMIT:
-        log(f"[TC-FAIL] {item['name']} remux {size / 2**30:.2f}GB 超限")
-        tmp.unlink()
-        return "fail"
-    if dur and abs(od - dur) > 10:
-        log(f"[TC-FAIL] {item['name']} remux 时长差 {abs(od - dur):.0f}s")
-        tmp.unlink()
-        return "fail"
-    os.replace(tmp, final)
-    done.write_text(json.dumps({"size": size, "vkbps": 0, "dur": od, "kind": "copy"}), encoding="utf-8")
-    log(f"[TC-OK] {item['name']} {size / 2**20:.0f}MB remux-1080p {w}x{h} {time.time()-t0:.0f}s")
-    return "ok"
 
 
 # ────────────────────────── 上传 ──────────────────────────
@@ -624,7 +451,7 @@ def run(workers=2, only_upload=False):
                 except Exception as e:
                     log(f"[UP-ERR] {it['name']} {type(e).__name__}: {e}")
                 did = True
-                break   # 重新扫描，保持顺序
+                break
             if not did:
                 if all_tc_done.is_set():
                     left = [it["name"] for it in pending]

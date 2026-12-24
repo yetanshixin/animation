@@ -5,7 +5,11 @@ registerAnime({
   "title": "双城之战 第一季",
   "titleRomaji": "Arcane Season 1",
   "year": 2021,
-  "genres": ["奇幻", "动作", "冒险"],
+  "genres": [
+    "奇幻",
+    "动作",
+    "冒险"
+  ],
   "status": "已完结",
   "rating": 9.0,
   "studio": "Fortiche Production",
@@ -26,5 +30,6 @@ registerAnime({
     "7": "救世少年",
     "8": "水火不容",
     "9": "你亲手造就的怪物"
-  }
+  },
+  "series": "arcane"
 });

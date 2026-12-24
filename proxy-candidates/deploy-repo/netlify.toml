@@ -1,0 +1,8 @@
+# Netlify 配置：所有路径交给 edge function "proxy"（支持任意 tag，如 v1 / ghibli）
+# 源地址：https://<站名>.netlify.app/<tag>/<file>
+[build]
+  publish = "."
+
+[[edge_functions]]
+  path = "/*"
+  function = "proxy"

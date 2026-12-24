@@ -20,5 +20,6 @@ registerAnime({
   "episodeCount": 1,
   "episodeTitles": {
     "1": "负荷领域的既视感"
-  }
+  },
+  "series": "steins-gate"
 });

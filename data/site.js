@@ -18,5 +18,28 @@ window.SITE_CONFIG = {
   "proxy": "https://anime-proxy-pages.pages.dev",
 
   "github": "https://github.com/yetanshixin/animation",
-  "notice": "本站为纯静态展示站，片源由 GitHub Releases 提供。"
+  "notice": "本站为纯静态展示站，片源由 GitHub Releases 提供。",
+
+  // 评论：Giscus（存到本仓库 GitHub Discussions，零后端）
+  // 需要在仓库安装 giscus GitHub App；未安装时页面会安静地隐藏评论区。
+  "comments": {
+    "enabled": true,
+    "provider": "giscus",
+    "repo": "yetanshixin/animation",
+    "repoId": "R_kgDOWKC-KQ",
+    "category": "General",
+    "categoryId": "DIC_kwDOWKC-Kc4DOPHw",
+    "lang": "zh-CN"
+  },
+
+  // 弹幕：static = 只读静态文件 assets/danmaku/<id>/<ep>.json + 本地发送（存 localStorage）
+  //       edge   = 额外接边缘函数共享弹幕（endpoint 形如 https://<代理域名>/dm）
+  "danmaku": {
+    "enabled": true,
+    "provider": "edge",
+    "endpoint": "https://anime-proxy-backup.netlify.app/dm",
+    "opacity": 85,
+    "fontSize": 22,
+    "speed": 1
+  }
 };

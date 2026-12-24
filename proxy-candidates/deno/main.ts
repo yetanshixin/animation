@@ -1,0 +1,70 @@
+/**
+ * AnimeHub 视频代理 —— Deno Deploy 版
+ * 部署后地址：https://<项目名>.den.dev/<tag>/<file>
+ * 作用同 Netlify 版：代理 GitHub Releases + CORS + Range。
+ */
+const GH_BASE = "https://github.com/yetanshixin/animation/releases/download";
+
+const MIME = {
+  mp4: "video/mp4", m4v: "video/mp4", webm: "video/webm",
+  mkv: "video/x-matroska", mov: "video/quicktime",
+};
+
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
+  "Access-Control-Allow-Headers": "Range, If-Range",
+  "Access-Control-Expose-Headers": "Content-Length, Content-Range, Accept-Ranges",
+};
+
+Deno.serve(async (request) => {
+  try {
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
+
+    const url = new URL(request.url);
+    const parts = url.pathname.replace(/^\/+/, "").split("/").filter(Boolean);
+
+    if (parts.length === 0) {
+      return new Response("AnimeHub Deno proxy OK", {
+        status: 200, headers: { ...CORS, "Content-Type": "text/plain; charset=utf-8" },
+      });
+    }
+    if (parts.length < 2) return new Response("Bad path", { status: 400, headers: CORS });
+
+    const tag = parts[0];
+    const file = parts.slice(1).join("/");
+    if (!/^[\w.-]+$/.test(tag) || !/^[\w.-]+$/.test(file)) {
+      return new Response("Bad chars", { status: 400, headers: CORS });
+    }
+
+    const target = `${GH_BASE}/${tag}/${file}`;
+    const fwd = {};
+    const rng = request.headers.get("Range");
+    if (rng) fwd["Range"] = rng;
+    const ifr = request.headers.get("If-Range");
+    if (ifr) fwd["If-Range"] = ifr;
+
+    const up = await fetch(target, {
+      method: request.method === "HEAD" ? "HEAD" : "GET",
+      headers: fwd,
+      redirect: "follow",
+    });
+    if (up.status >= 400) {
+      return new Response("Upstream " + up.status, { status: up.status, headers: CORS });
+    }
+
+    const ext = (file.split(".").pop() || "").toLowerCase();
+    const out = {
+      ...CORS,
+      "Content-Type": MIME[ext] || "application/octet-stream",
+      "Accept-Ranges": "bytes",
+      "Cache-Control": "public, max-age=86400",
+    };
+    const cl = up.headers.get("content-length"); if (cl) out["Content-Length"] = cl;
+    const cr = up.headers.get("content-range"); if (cr) out["Content-Range"] = cr;
+
+    return new Response(up.body, { status: up.status, headers: out });
+  } catch (e) {
+    return new Response("Proxy error: " + e.message, { status: 500, headers: CORS });
+  }
+});

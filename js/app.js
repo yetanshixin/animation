@@ -55,6 +55,8 @@
     $("#logoMark").innerHTML = ICON.play;
     $("#searchIconWrap").innerHTML = ICON.search;
     $("#qClear").innerHTML = ICON.close;
+    const qEl = $("#q");
+    if (qEl) qEl.placeholder = "搜片名 / 拼音首字母 / 罗马音 / 制作公司 / 类型…";
     $("#btnRandom").innerHTML = ICON.rewind;
 
     document.title = `${site.title || "番剧馆"} · 在线追番`;
@@ -94,6 +96,7 @@
   }
 
   function paintHeroImg(layer, a) {
+    if (!heroState.list.length || a === heroState.list[0]) layer.setAttribute("fetchpriority", "high");
     layer.dataset.chain = (a.bannerChain || []).join("|");
     layer.dataset.i = "0";
     layer.onerror = () => coverFallback(layer);
@@ -420,14 +423,27 @@
   }
 
   /* ── 过滤逻辑 ─────────────────────────────────────────────────────── */
+  let searchIdx = null;
+  function getSearchIdx() {
+    if (searchIdx) return searchIdx;
+    const map = new Map();
+    for (const row of window.__SEARCH_INDEX__ || []) map.set(row.id, row);
+    searchIdx = map;
+    return map;
+  }
   function filtered(list) {
     const q = state.query.trim().toLowerCase();
+    const idx = getSearchIdx();
     return list.filter((a) => {
       if (state.kind !== "全部" && a.kind !== state.kind) return false;
       if (state.genre !== "全部" && !a.genres.includes(state.genre)) return false;
       if (!q) return true;
-      const hay = [a.title, a.titleRomaji, a.studio, a.summary, ...a.genres]
-        .filter(Boolean).join(" ").toLowerCase();
+      const row = idx.get(a.id);
+      const hay = [
+        a.title, a.titleRomaji, a.studio, a.summary, ...a.genres,
+        a.series, a.cast ? (Array.isArray(a.cast) ? a.cast.join(" ") : a.cast) : "",
+        row?.py, row?.ini,
+      ].filter(Boolean).join(" ").toLowerCase();
       return hay.includes(q);
     });
   }

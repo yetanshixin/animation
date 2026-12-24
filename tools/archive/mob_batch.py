@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""拳愿阿修罗 第一季(24集) + 第二季(28集) 上传：
-  python kengan_batch.py plan      → 扫描源文件生成 _kengan_plan.json
-  python kengan_batch.py prepare   → 封面、字幕转 VTT、数据文件、索引
-  python kengan_batch.py run       → 第一季转码 1080p + 第二季重封装，边完成边上传（断点续传）
-  python kengan_batch.py upload    → 只补传已完成
+"""灵能百分百 S1(12) + S2(13) + OVA(1) + S3(12) 上传（4K HEVC 源 → 2160p H.264）：
+  python mob_batch.py plan      → 生成 _mob_plan.json
+  python mob_batch.py prepare   → 封面、字幕 VTT、数据文件、索引
+  python mob_batch.py run       → 转码 2160p + 边完成边上传（断点续传）
+  python mob_batch.py upload    → 只补传已完成
 """
 import argparse
 import json
@@ -20,75 +20,77 @@ import urllib.parse
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
-ROOT = Path(__file__).parent
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 import transcode_any as T          # noqa: E402
 import release_upload as RU        # noqa: E402
 from add_anime import make_cover   # noqa: E402
 
-BASE = Path(r"H:/拳愿阿修罗")
-S1_DIR = BASE / "第一季"
-S2_DIRS = [BASE / "第二季" / "S02.Part1", BASE / "第二季" / "S02.Part2"]
-OUT_DIR = ROOT / "_transcoded" / "kengan"
+BASE = Path(r"D:/download/L-灵能百分百4K")
+S1_DIR = BASE / "灵能百分百 I"
+S2_DIR = BASE / "灵能百分百 II"
+S3_DIR = BASE / "灵能百分百 III"
+OUT_DIR = ROOT / "_transcoded" / "mob"
 DONE_DIR = OUT_DIR / "_done"
-PLAN = ROOT / "_kengan_plan.json"
-STATE = ROOT / "_kengan_state.json"
-LOG = ROOT / "_kengan_run.log"
+PLAN = ROOT / "_mob_plan.json"
+STATE = ROOT / "_mob_state.json"
+LOG = ROOT / "_mob_run.log"
 SUBS_DIR = ROOT / "assets" / "subs"
 SUBS_INDEX = SUBS_DIR / "index.json"
 ANIME_DIR = ROOT / "data" / "animes"
 INDEX = ANIME_DIR / "index.js"
-BGM = ROOT / "_kengan_bgm.json"
+TITLES = ROOT / "_mob_titles.json"
 FF = T.FFMPEG
 CNW = 0x08000000
-FLAGS = 0x08000000 | 0x00000200
 BUDGET = int(1.80 * 1024 ** 3)
 LIMIT = int(1.85 * 1024 ** 3)
-VIDEO_KBPS = 3500
+VIDEO_KBPS = 5000
 
 SERIES = [
     {
-        "id": "kengan-ashura-s1", "tag": "kengan-ashura-s1",
-        "title": "拳愿阿修罗", "titleRomaji": "Kengan Ashura", "year": 2019,
-        "genres": ["格斗", "动作", "热血", "运动"],
-        "studio": "Larx Entertainment", "rating": 8.8,
-        "summary": "平凡上班族山下一夫在神秘斗技者十鬼蛇王马的引领下，踏入以巨额利益为赌注、由企业雇佣斗技者互相厮杀的「拳愿仕合」。从地下擂台到决定日本第一的「拳愿绝命淘汰赛」，两人在血肉横飞的战场上迎战各路强敌。",
-        "episodeCount": 24, "file": "kengan-ashura-s1-ep{ep3}.mp4",
-        "cover": str(ROOT / "_kengan_cover_s1.jpg"),
-        "titles": {"132817": (1, 12), "289031": (13, 24)},
+        "id": "mob-psycho-100", "tag": "mob-psycho-100",
+        "title": "灵能百分百", "titleRomaji": "Mob Psycho 100", "year": 2016,
+        "genres": ["超能力", "搞笑", "校园", "动作"],
+        "studio": "BONES", "rating": 9.4,
+        "summary": "平凡的中学二年级少年影山茂夫，因其微弱的存在感与名字谐音被周遭称为「龙套」，但不起眼的他其实是强大的天生超能力者。他在巧舌如簧的灵能力者灵幻新隆手下帮忙驱灵，一边压抑着力量，一边在青春与麻烦中成长。",
+        "episodeCount": 12, "file": "mob-psycho-100-ep{ep3}.mp4",
+        "cover": str(ROOT / "_mob_s1_db.jpg"), "season": "s1", "dir": S1_DIR,
+        "subs": S1_DIR / "字幕备份",
     },
     {
-        "id": "kengan-ashura-s2", "tag": "kengan-ashura-s2",
-        "title": "拳愿阿修罗 第二季", "titleRomaji": "Kengan Ashura Season 2", "year": 2023,
-        "genres": ["格斗", "动作", "热血", "运动"],
-        "studio": "Larx Entertainment", "rating": 8.6,
-        "summary": "「拳愿绝命淘汰赛」进入白热化阶段，十鬼蛇王马与山下一夫接连迎战来自各大企业的顶尖斗技者。面对吴之一族、乃木集团等强敌的挑战，两人朝着日本第一的宝座一路奋战到底。",
-        "episodeCount": 28, "file": "kengan-ashura-s2-ep{ep3}.mp4",
-        "cover": str(ROOT / "_kengan_cover_s2.jpg"),
-        "titles": {"375512": (1, 12), "455677": (13, 28)},
+        "id": "mob-psycho-100-s2", "tag": "mob-psycho-100-s2",
+        "title": "灵能百分百 第二季", "titleRomaji": "Mob Psycho 100 II", "year": 2019,
+        "genres": ["超能力", "搞笑", "校园", "动作"],
+        "studio": "BONES", "rating": 9.5,
+        "summary": "想要过普通生活的中学二年生影山茂夫，通称「龙套」。拥有比任何人都要强大超能力的他，与师父灵幻新隆一起处理灵异委托；随着青春期感情静静累积，神秘组织「爪」再度现身，少年的命运迎来新的波澜。",
+        "episodeCount": 14, "file": "mob-psycho-100-s2-ep{ep3}.mp4",
+        "cover": str(ROOT / "_mob_s2_cover.jpg"), "season": "s2", "dir": S2_DIR,
+        "subs": S2_DIR / "字幕备份",
+    },
+    {
+        "id": "mob-psycho-100-s3", "tag": "mob-psycho-100-s3",
+        "title": "灵能百分百 第三季", "titleRomaji": "Mob Psycho 100 III", "year": 2022,
+        "genres": ["超能力", "搞笑", "校园", "动作"],
+        "studio": "BONES", "rating": 9.5,
+        "summary": "当某种数值来到「100」时，就会爆发的少年——龙套。外表极为普通，却是个强悍的超能力者。在神棍师父灵幻新隆经营的灵能咨询所帮忙处理委托的日子里，他所希望的安稳生活会到来吗？",
+        "episodeCount": 12, "file": "mob-psycho-100-s3-ep{ep3}.mp4",
+        "cover": str(ROOT / "_mob_s3_cover.jpg"), "season": "s3", "dir": S3_DIR,
+        "subs": S3_DIR / "字幕备份",
     },
 ]
 
+# 字幕样式归类
+S1_CN_INLINE = {"Default"}
+S1_CN_SEP = {"OPC", "EDC", "INC"}
+S1_JP_SEP = {"OPJ", "EDJ", "INJ"}
 
-# ────────────────────────── 集标题 ──────────────────────────
-def load_titles(mapping):
-    data = json.loads(BGM.read_text(encoding="utf-8"))
-    try:
-        from opencc import OpenCC
-        cc = OpenCC("t2s")
-        conv = cc.convert
-    except Exception:
-        conv = lambda s: s
-    out = {}
-    for sid, (lo, hi) in mapping.items():
-        eps = data[sid]["episodes"]
-        eps = sorted(eps, key=lambda x: x[0])
-        for idx, (num, title) in enumerate(eps):
-            ep = lo + idx
-            if ep > hi:
-                break
-            out[ep] = conv(title.strip())
-    return out
+S2_CN_INLINE = {"Default", "Default - UP", "Default - UP2", "Default - UP3"}
+S2_CN_SEP = {"MobS2-OP-CHT", "MobS2-OP(2)-CHT", "MobS2-ED-CH"}
+S2_JP_SEP = {"MobS2-OP-UP", "MobS2-OP(2)-UP", "MobS2-ED-JP"}
+
+OVA_CN_INLINE = {"Main", "Flashback", "Flashback_Italics", "Italics", "Default"}
+
+S3_CN_INLINE = {"Default"}
 
 
 def log(msg):
@@ -101,70 +103,12 @@ def log(msg):
         pass
 
 
-# ────────────────────────── plan ──────────────────────────
-def build_plan():
-    plan = {"series": []}
-
-    # 第一季：24 个 HEVC MKV
-    s1 = SERIES[0]
-    t1 = load_titles(s1["titles"])
-    s1_items = []
-    for f in sorted(S1_DIR.glob("*.mkv")):
-        m = re.search(r"\[(\d{2})\]", f.name)
-        if not m:
-            continue
-        ep = int(m.group(1))
-        s1_items.append({
-            "tag": s1["tag"], "ep": ep, "title": t1.get(ep, ""),
-            "name": s1["file"].replace("{ep3}", f"{ep:03d}"),
-            "src": str(f), "kind": "transcode",
-        })
-    s1_items.sort(key=lambda x: x["ep"])
-    if len(s1_items) != s1["episodeCount"]:
-        sys.exit(f"第一季集数不符：{len(s1_items)} != {s1['episodeCount']}")
-
-    # 第二季：28 个硬字幕 MP4
-    s2 = SERIES[1]
-    t2 = load_titles(s2["titles"])
-    s2_map = {}
-    for d in S2_DIRS:
-        for f in sorted(d.glob("*.mp4")):
-            m = re.search(r"S02E(\d+)", f.name, re.I)
-            if not m:
-                continue
-            ep = int(m.group(1))
-            s2_map[ep] = f
-    s2_items = []
-    for ep in sorted(s2_map):
-        s2_items.append({
-            "tag": s2["tag"], "ep": ep, "title": t2.get(ep, ""),
-            "name": s2["file"].replace("{ep3}", f"{ep:03d}"),
-            "src": str(s2_map[ep]), "kind": "remux",
-        })
-    if len(s2_items) != s2["episodeCount"]:
-        sys.exit(f"第二季集数不符：{len(s2_items)} != {s2['episodeCount']}")
-
-    for s, items in ((s1, s1_items), (s2, s2_items)):
-        plan["series"].append({
-            "meta": {k: s[k] for k in ("id", "tag", "title", "titleRomaji", "year",
-                                       "genres", "studio", "rating", "summary",
-                                       "episodeCount", "file")},
-            "cover": s["cover"],
-            "items": items,
-        })
-
-    PLAN.write_text(json.dumps(plan, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(f"plan: {len(s1_items) + len(s2_items)} 个视频（S1={len(s1_items)} S2={len(s2_items)}）")
-    return plan
-
-
-def load_plan():
-    return json.loads(PLAN.read_text(encoding="utf-8"))
-
-
-# ────────────────────────── 字幕（第一季 ASS → VTT） ──────────────────────────
-CN_STYLES = {"TEXT CN", "TEXT CN UP", "OP CN", "ED CN"}
-JP_STYLES = {"TEXT JP", "TEXT JP UP", "OP JP", "ED JP"}
+# ────────────────────────── 字幕解析 ──────────────────────────
+def read_ass_text(path):
+    raw = Path(path).read_bytes()
+    if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return raw.decode("utf-16", errors="replace")
+    return raw.decode("utf-8-sig", errors="replace")
 
 
 def ass_time(s):
@@ -189,8 +133,9 @@ def vtt_time(t):
     return f"{h:02d}:{m:02d}:{sec:02d}.{ms:03d}"
 
 
-def ass_to_cues(path):
-    txt = path.read_text(encoding="utf-8-sig", errors="replace")
+def ass_to_cues(path, inline_set, cn_sep=frozenset(), jp_sep=frozenset()):
+    txt = read_ass_text(path)
+    cues = []
     sep = {}
     for line in txt.splitlines():
         if not line.startswith("Dialogue:"):
@@ -201,26 +146,29 @@ def ass_to_cues(path):
         st, en, style = ass_time(p[1]), ass_time(p[2]), p[3].strip()
         if en <= st:
             continue
-        if style in CN_STYLES or style in JP_STYLES:
+        text = ass_plain(p[9])
+        if not text:
+            continue
+        if style in inline_set:
+            cues.append([st, en, text])
+        elif style in cn_sep or style in jp_sep:
             key = (round(st, 2), round(en, 2))
             slot = sep.setdefault(key, {"cn": [], "jp": [], "t": (st, en)})
-            text = ass_plain(p[9])
-            if not text:
-                continue
             lines = [x.strip() for x in text.split("\n") if x.strip()]
-            (slot["cn"] if style in CN_STYLES else slot["jp"]).extend(lines)
-    cues = []
-    for (_, _), slot in sep.items():
-        lines, seen = [], set()
-        for x in slot["cn"] + slot["jp"]:
-            if x in seen:
-                continue
-            seen.add(x)
-            lines.append(x)
+            (slot["cn"] if style in cn_sep else slot["jp"]).extend(lines)
+    for slot in sep.values():
+        lines = slot["cn"] + slot["jp"]
         if lines:
-            cues.append((slot["t"][0], slot["t"][1], "\n".join(lines)))
+            cues.append([slot["t"][0], slot["t"][1], "\n".join(lines)])
     cues.sort(key=lambda c: (c[0], c[1]))
-    return cues
+    out, seen = [], set()
+    for st, en, text in cues:
+        key = (round(st, 2), round(en, 2), text)
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append((st, en, text))
+    return out
 
 
 def write_vtt(cues, dst):
@@ -230,29 +178,69 @@ def write_vtt(cues, dst):
     dst.write_text("\n".join(parts) + "\n", encoding="utf-8")
 
 
-def prepare_subs(plan):
-    SUBS_DIR.mkdir(parents=True, exist_ok=True)
-    idx = json.loads(SUBS_INDEX.read_text(encoding="utf-8")) if SUBS_INDEX.exists() else {}
-    s1 = plan["series"][0]
-    ep_map = {}
-    for it in s1["items"]:
-        ass = Path(it["src"][:-4] + ".JPSC.ass")
-        if not ass.exists():
-            print(f"[FAIL] 找不到字幕 {ass.name}")
-            continue
-        cues = ass_to_cues(ass)
-        fname = it["name"][:-4] + ".vtt"
-        write_vtt(cues, SUBS_DIR / fname)
-        ep_map[str(it["ep"])] = [{"src": fname, "label": "简日", "lang": "zh"}]
-    idx[s1["meta"]["id"]] = ep_map
-    SUBS_INDEX.write_text(json.dumps(idx, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"[字幕] {s1['meta']['id']}: {len(ep_map)} 集")
-    # 第二季为硬字幕，不登记字幕轨
-    if s1["meta"]["id"] in idx:
-        pass
+# ────────────────────────── plan ──────────────────────────
+def build_plan():
+    plan = {"series": []}
+    titles = json.loads(TITLES.read_text(encoding="utf-8"))
+    for s in SERIES:
+        items = []
+        if s["season"] == "s1":
+            ass_map = {}
+            for af in s["subs"].glob("S01E*.ass"):
+                am = re.search(r"S01E0?(\d+)\.ass$", af.name)
+                if am:
+                    ass_map[int(am.group(1))] = af
+            for f in sorted(s["dir"].glob("S01E*.mkv")):
+                m = re.search(r"S01E(\d+)", f.name)
+                ep = int(m.group(1))
+                items.append({"tag": s["tag"], "ep": ep, "title": titles["s1"][ep - 1],
+                              "name": s["file"].replace("{ep3}", f"{ep:03d}"),
+                              "src": str(f), "ass": str(ass_map[ep])})
+            items.sort(key=lambda x: x["ep"])
+        elif s["season"] == "s2":
+            for f in sorted(s["dir"].glob("*.mkv")):
+                m = re.match(r"\[(\d+|OVA)\]\.mkv$", f.name)
+                if not m:
+                    continue
+                key = m.group(1)
+                if key == "OVA":
+                    ep = 14
+                    title = "OVA ～第一回灵能相谈所犒劳旅行～"
+                else:
+                    ep = int(key)
+                    title = titles["s2"][ep - 1]
+                items.append({"tag": s["tag"], "ep": ep, "title": title,
+                              "name": s["file"].replace("{ep3}", f"{ep:03d}"),
+                              "src": str(f), "ass": str(s["subs"] / f"[{key}].ass")})
+            items.sort(key=lambda x: x["ep"])
+        else:
+            for f in sorted(s["dir"].glob("*.mkv")):
+                m = re.match(r"\[(\d+)\]\.mkv$", f.name)
+                if not m:
+                    continue
+                ep = int(m.group(1))
+                items.append({"tag": s["tag"], "ep": ep, "title": titles["s3"][ep - 1],
+                              "name": s["file"].replace("{ep3}", f"{ep:03d}"),
+                              "src": str(f), "ass": str(s["subs"] / f"[{ep:02d}].ass")})
+            items.sort(key=lambda x: x["ep"])
+        if len(items) != s["episodeCount"]:
+            sys.exit(f"{s['id']} 集数不符：{len(items)} != {s['episodeCount']}")
+        plan["series"].append({
+            "meta": {k: s[k] for k in ("id", "tag", "title", "titleRomaji", "year",
+                                       "genres", "studio", "rating", "summary",
+                                       "episodeCount", "file")},
+            "cover": s["cover"], "season": s["season"], "items": items,
+        })
+    PLAN.write_text(json.dumps(plan, ensure_ascii=False, indent=1), encoding="utf-8")
+    print("plan:", {s["meta"]["id"]: len(s["items"]) for s in plan["series"]})
+    return plan
 
 
-# ────────────────────────── 数据 / 封面 ──────────────────────────
+def load_plan():
+    return json.loads(PLAN.read_text(encoding="utf-8"))
+
+
+# ────────────────────────── 数据 / 封面 / 字幕 ──────────────────────────
 def write_anime_js(s):
     m = s["meta"]
     data = {
@@ -282,6 +270,39 @@ def update_index(ids):
     txt = txt[:m.start()] + block + txt[m.end():]
     INDEX.write_text(txt, encoding="utf-8")
     print(f"index.js 已登记 {len(files)} 部")
+
+
+def prepare_subs(plan):
+    SUBS_DIR.mkdir(parents=True, exist_ok=True)
+    idx = json.loads(SUBS_INDEX.read_text(encoding="utf-8")) if SUBS_INDEX.exists() else {}
+    ok = 0
+    for s in plan["series"]:
+        aid = s["meta"]["id"]
+        season = s["season"]
+        ep_map = {}
+        for it in s["items"]:
+            ass = Path(it["ass"])
+            if season == "s1":
+                cues = ass_to_cues(ass, S1_CN_INLINE, S1_CN_SEP, S1_JP_SEP)
+                label = "简日"
+            elif season == "s2":
+                if it["ep"] == 14:
+                    cues = ass_to_cues(ass, OVA_CN_INLINE)
+                    label = "简体"
+                else:
+                    cues = ass_to_cues(ass, S2_CN_INLINE, S2_CN_SEP, S2_JP_SEP)
+                    label = "简日"
+            else:
+                cues = ass_to_cues(ass, S3_CN_INLINE)
+                label = "简体"
+            fname = it["name"][:-4] + ".vtt"
+            write_vtt(cues, SUBS_DIR / fname)
+            ep_map[str(it["ep"])] = [{"src": fname, "label": label, "lang": "zh"}]
+            ok += 1
+        idx[aid] = ep_map
+        print(f"[字幕] {aid}: {len(ep_map)} 集")
+    SUBS_INDEX.write_text(json.dumps(idx, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"字幕完成：{ok} 个 VTT")
 
 
 def prepare():
@@ -327,7 +348,7 @@ def process_one(item):
     except OSError:
         pass
 
-    if item["kind"] == "remux":
+    if item.get("kind") == "remux":
         return process_remux(item, tmp, final, done)
 
     src = item["src"]

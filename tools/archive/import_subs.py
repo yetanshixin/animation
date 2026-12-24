@@ -9,7 +9,7 @@ from pathlib import Path
 
 FFMPEG = r"D:/develop/Python/Lib/site-packages/imageio_ffmpeg/binaries/ffmpeg-win-x86_64-v9.0.2.exe"
 SRC = Path("D:/download/字幕")
-ROOT = Path(__file__).parent
+ROOT = Path(__file__).resolve().parents[2]
 SUBS = ROOT / "assets" / "subs"
 INDEX = SUBS / "index.json"
 

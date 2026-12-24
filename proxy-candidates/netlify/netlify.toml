@@ -1,0 +1,9 @@
+# Netlify 配置：把 /v1/* 绑定到 edge function "proxy"
+# 源地址即 https://<站名>.netlify.app/v1/ep001.mp4（与 pages.dev 格式一致）
+# 注意：Netlify 的“拖拽部署”不支持 Edge Functions，必须用 Git 连接或 netlify CLI 部署
+[build]
+  publish = "."
+
+[[edge_functions]]
+  path = "/v1/*"
+  function = "proxy"

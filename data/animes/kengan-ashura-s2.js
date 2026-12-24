@@ -49,5 +49,6 @@ registerAnime({
     "26": "决胜",
     "27": "胜利",
     "28": "终幕"
-  }
+  },
+  "series": "kengan-ashura"
 });

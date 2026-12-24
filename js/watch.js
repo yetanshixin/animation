@@ -25,6 +25,7 @@
   /* ── 取参数 ───────────────────────────────────────────────────────── */
   const params = new URLSearchParams(location.search);
   const animeId = params.get("id");
+  const startEpParam = Number(params.get("ep")) || 0;
 
   /* ── 收藏按钮 ─────────────────────────────────────────────────────── */
   function syncFavBtn() {
@@ -66,6 +67,7 @@
     if (!item) return;
 
     state.ep = ep;
+    window.dispatchEvent(new CustomEvent("ah:episode", { detail: { id: a.id, ep } }));
     const url = item.url;
 
     // 顶栏 / 标题
@@ -81,6 +83,9 @@
     $("#ovErrUrl").textContent = url;
     $("#btnOpenRaw").href = url;
 
+    // 画中画按钮（浏览器支持才显示）
+    syncPipBtn();
+
     // 选集当前态
     paintEpGrid();
 
@@ -90,9 +95,17 @@
     startSources(item.sources && item.sources.length ? item.sources : [url], ep);
     applySubtitle(ep);
 
-    // 断点续播
+    // 断点续播（URL ?t=秒 优先作为直达时间）
+    const tParam = Number(new URLSearchParams(location.search).get("t"));
+    const seekTo = (Number.isFinite(tParam) && tParam > 0 && ep === startEpParam)
+      ? tParam : null;
     const saved = Store.getPos(a.id, ep);
-    if (resume && saved && saved.t > 8 && (!saved.d || saved.t < saved.d - 10)) {
+    if (seekTo != null) {
+      video.addEventListener("loadedmetadata", function once() {
+        video.removeEventListener("loadedmetadata", once);
+        try { video.currentTime = seekTo; } catch {}
+      });
+    } else if (resume && saved && saved.t > 8 && (!saved.d || saved.t < saved.d - 10)) {
       video.addEventListener("loadedmetadata", function once() {
         video.removeEventListener("loadedmetadata", once);
         try { video.currentTime = saved.t; } catch {}
@@ -101,6 +114,31 @@
 
     // 更新 URL（不刷新，便于分享/回退）
     history.replaceState(null, "", `watch.html?id=${encodeURIComponent(a.id)}&ep=${ep}`);
+    paintOg(a, item);
+  }
+
+  /* ── 动态 og 分享信息（标题 / 描述 / 封面） ────────────────────────── */
+  function setMeta(attr, key, val) {
+    let el = document.head.querySelector(`meta[${attr}="${key}"]`);
+    if (!el) {
+      el = document.createElement("meta");
+      el.setAttribute(attr, key);
+      document.head.appendChild(el);
+    }
+    el.setAttribute("content", val || "");
+  }
+  function paintOg(a, item) {
+    const title = `${a.title}${item && a.total > 1 ? " · " + item.title : ""}`;
+    const desc = (a.summary || `在线观看《${a.title}》`).slice(0, 140);
+    const img = new URL(a.banner || a.cover || "", location.href).href;
+    const url = location.href;
+    document.title = `${title} · ${window.SITE_CONFIG?.title || "番剧馆"}`;
+    setMeta("property", "og:title", title);
+    setMeta("property", "og:description", desc);
+    setMeta("property", "og:image", img);
+    setMeta("property", "og:url", url);
+    setMeta("property", "og:type", "video.tv_show");
+    setMeta("name", "twitter:card", "summary_large_image");
   }
 
   /* ── 多源 + 手动选源 ───────────────────────────────────────────────
@@ -609,6 +647,11 @@
   }
 
   function applySubtitle(ep) {
+    if (localSub.active) {
+      localSub.active = false;
+      localSub.cues = [];
+      cancelAnimationFrame(localSubRaf);
+    }
     video.querySelectorAll("track").forEach((t) => t.remove());
 
     const item = state.anime.episodes.find((e) => e.ep === ep);
@@ -646,6 +689,139 @@
     setTimeout(turnOn, 1200);
 
     paintSubPicker(list);
+  }
+
+  /* ── 本地字幕：拖入或选择 .vtt/.srt，按当前播放时间匹配自绘字幕层 ── */
+  const localSub = { active: false, name: "", cues: [], url: "" };
+
+  function srtToVtt(srt) {
+    const body = srt.replace(/^﻿/, "").replace(/\r\n?/g, "\n");
+    const blocks = body.split(/\n{2,}/);
+    const out = ["WEBVTT", ""];
+    for (const b of blocks) {
+      const lines = b.split("\n");
+      const ti = lines.findIndex((l) => l.includes("-->"));
+      if (ti < 0) continue;
+      const tm = lines[ti].replace(/(\d+):(\d+):(\d+)[,](\d+)/g, "$1:$2:$3.$4");
+      out.push(tm, ...lines.slice(ti + 1), "");
+    }
+    return out.join("\n");
+  }
+  function parseVttCues(vttText) {
+    const cues = [];
+    const body = vttText.replace(/^﻿/, "").replace(/\r\n?/g, "\n");
+    const blocks = body.split(/\n{2,}/);
+    const toSec = (s) => {
+      const m = s.trim().match(/^(\d+):(\d+):(\d+)[.](\d+)$/);
+      if (m) return Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) + Number(m[4]) / 1000;
+      const m2 = s.trim().match(/^(\d+):(\d+)[.](\d+)$/);
+      if (m2) return Number(m2[1]) * 60 + Number(m2[2]) + Number(m2[3]) / 1000;
+      return 0;
+    };
+    for (const b of blocks) {
+      const lines = b.split("\n");
+      const ti = lines.findIndex((l) => l.includes("-->"));
+      if (ti < 0) continue;
+      const [a, z] = lines[ti].split("-->");
+      const st = toSec(a), en = toSec((z || "").trim().split(" ")[0]);
+      const text = lines.slice(ti + 1).join("\n").replace(/<[^>]+>/g, "").replace(/\{[^}]*\}/g, "").trim();
+      if (text && en > st) cues.push({ start: st, end: en, text });
+    }
+    return cues;
+  }
+
+  function loadLocalSubFile(file) {
+    if (!file) return;
+    const name = String(file.name || "");
+    const ext = (name.split(".").pop() || "").toLowerCase();
+    if (!["vtt", "srt"].includes(ext)) { showOsd(`${ICON.warn}<span>只支持 .vtt / .srt 字幕</span>`, 1600); return; }
+    const reader = new FileReader();
+    reader.onload = () => {
+      let txt = String(reader.result || "");
+      if (ext === "srt") txt = srtToVtt(txt);
+      const cues = parseVttCues(txt);
+      if (!cues.length) { showOsd(`${ICON.warn}<span>字幕文件里没有可解析的时间轴</span>`, 1600); return; }
+      localSub.active = true;
+      localSub.name = name;
+      localSub.cues = cues;
+      if (localSub.url) URL.revokeObjectURL(localSub.url);
+      localSub.url = URL.createObjectURL(new Blob([txt], { type: "text/vtt" }));
+      // 清掉网页自带的字幕轨，让自绘层只显示本地字幕
+      video.querySelectorAll("track").forEach((tr) => tr.remove());
+      state.subList = [{ src: localSub.url, label: "本地：" + name.slice(0, 22), lang: "zh" }];
+      state.subOn = true;
+      state.subIndex = 0;
+      paintSubPicker(state.subList);
+      startLocalSubRender();
+      showOsd(`${ICON.sub}<span>已加载本地字幕：${esc(name)}</span>`, 1600);
+    };
+    reader.readAsText(file, "utf-8");
+  }
+
+  let localSubRaf = 0;
+  function startLocalSubRender() {
+    cancelAnimationFrame(localSubRaf);
+    cancelAnimationFrame(subRaf);
+    const layer = $("#subLayer");
+    const line = $("#subLine");
+    if (!layer || !line) return;
+    const tick = () => {
+      if (!localSub.active) return;
+      const off = state.subOffset || 0;
+      const now = video.currentTime - off;
+      const hit = localSub.cues.filter((c) => c.start <= now && now < c.end);
+      const text = hit.map((c) => c.text).join("\n");
+      if (text) { line.textContent = text; layer.hidden = !state.subOn; }
+      else layer.hidden = true;
+      localSubRaf = requestAnimationFrame(tick);
+    };
+    tick();
+  }
+
+  function bindLocalSubtitleDrop() {
+    const box = $(".video-box") || document.body;
+    const onDragOver = (e) => {
+      if ([...(e.dataTransfer?.types || [])].includes("Files")) { e.preventDefault(); box.classList.add("sub-drag"); }
+    };
+    const onDragLeave = (e) => { if (e.target === box || !box.contains(e.relatedTarget)) box.classList.remove("sub-drag"); };
+    const onDrop = (e) => {
+      box.classList.remove("sub-drag");
+      const f = e.dataTransfer?.files?.[0];
+      if (!f) return;
+      e.preventDefault();
+      loadLocalSubFile(f);
+    };
+    box.addEventListener("dragover", onDragOver);
+    box.addEventListener("dragleave", onDragLeave);
+    box.addEventListener("drop", onDrop);
+
+    // 隐藏的 file input + 快捷键 L 选择本地字幕
+    const inp = document.createElement("input");
+    inp.type = "file";
+    inp.accept = ".vtt,.srt,text/vtt";
+    inp.id = "subFileInput";
+    inp.hidden = true;
+    inp.onchange = () => { const f = inp.files?.[0]; if (f) loadLocalSubFile(f); inp.value = ""; };
+    document.body.appendChild(inp);
+
+    // 控制栏「本地字幕」按钮
+    const tools = $(".ctrl-tools");
+    if (tools) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.id = "bLocalSub";
+      b.className = "mini-btn";
+      b.title = "加载本地字幕（.vtt/.srt，快捷键 L）";
+      b.innerHTML = ICON.sub;
+      b.onclick = (e) => { e.stopPropagation(); inp.click(); };
+      tools.insertBefore(b, $("#speedWrap"));
+    }
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "l" && e.key !== "L") return;
+      if (["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName)) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      inp.click();
+    });
   }
 
   /* ── 字幕轨切换 ───────────────────────────────────────────────────── */
@@ -985,9 +1161,32 @@
   }
 
   /** 设音量并同步图标 + OSD 提示 */
+  const PREF_KEY = "animehub:prefs:v1";
+  function readPrefs() {
+    try { return JSON.parse(localStorage.getItem(PREF_KEY)) || {}; } catch { return {}; }
+  }
+  function savePref(patch) {
+    try { localStorage.setItem(PREF_KEY, JSON.stringify({ ...readPrefs(), ...patch })); } catch {}
+  }
+  function applyPrefs() {
+    const p = readPrefs();
+    if (typeof p.volume === "number") video.volume = Math.max(0, Math.min(1, p.volume));
+    if (p.muted === true) video.muted = true;
+    const sp = Number(p.speed);
+    if (sp && state.speeds.some((s) => Math.abs(s - sp) < 0.01)) {
+      video.playbackRate = sp;
+      state.speedIdx = state.speeds.indexOf(sp);
+      const span = $("#bSpeed")?.querySelector("span");
+      if (span) span.textContent = sp === 1 ? "1.0x" : `${sp}x`;
+    }
+    syncMuteIcon();
+    updateVolPop();
+  }
+
   function setVolume(v) {
     video.volume = Math.max(0, Math.min(1, v));
     if (video.volume > 0 && video.muted) video.muted = false;
+    savePref({ volume: video.volume, muted: video.muted });
     syncMuteIcon();
     updateVolPop();
     const pct = Math.round(video.volume * 100);
@@ -1350,6 +1549,7 @@
       const v = Number(range.value) / 100;
       video.volume = v;
       if (v > 0 && video.muted) video.muted = false;
+      savePref({ volume: v, muted: video.muted });
       range.style.setProperty("--vol-pct", range.value + "%");
       $("#volVal").textContent = range.value;
       syncMuteIcon();
@@ -1403,6 +1603,7 @@
       const s = Number(btn.dataset.s);
       video.playbackRate = s;
       state.speedIdx = state.speeds.indexOf(s);
+      savePref({ speed: s });
       $("#bSpeed").querySelector("span").textContent = s === 1 ? "1.0x" : `${s}x`;
       pop.hidden = true;
       showOsd(`${ICON.speed}<span>${s === 1 ? "正常速度" : s + " 倍速"}</span>`);
@@ -1434,8 +1635,35 @@
     osdTimer = setTimeout(() => { osd.hidden = true; osd.classList.remove("show"); }, ms);
   }
 
+  /* ── 画中画 ───────────────────────────────────────────────────────── */
+  function syncPipBtn() {
+    const btn = $("#bPip");
+    if (!btn) return;
+    const ok = !!(document.pictureInPictureEnabled && video.requestPictureInPicture);
+    btn.hidden = !ok;
+    btn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><rect x="12" y="11" width="7" height="5" rx="1" fill="currentColor" stroke="none"/></svg>`;
+    btn.title = document.pictureInPictureElement ? "退出画中画" : "画中画";
+  }
+  async function togglePip() {
+    if (!document.pictureInPictureEnabled) return;
+    try {
+      if (document.pictureInPictureElement) await document.exitPictureInPicture();
+      else await video.requestPictureInPicture();
+    } catch (e) {
+      showOsd(`${ICON.warn}<span>画中画不可用</span>`);
+    }
+    syncPipBtn();
+  }
+
   /* ── 事件绑定 ─────────────────────────────────────────────────────── */
   function bind() {
+    const pipBtn = $("#bPip");
+    if (pipBtn) {
+      pipBtn.hidden = true;
+      pipBtn.onclick = (e) => { e.stopPropagation(); togglePip(); };
+      video.addEventListener("enterpictureinpicture", syncPipBtn);
+      video.addEventListener("leavepictureinpicture", syncPipBtn);
+    }
     $("#bPlay").onclick = togglePlay;
     $("#bFull").onclick = toggleFull;
     $("#btnRetry").onclick = () => {
@@ -1448,6 +1676,7 @@
 
     $("#bMute").onclick = () => {
       video.muted = !video.muted;
+      savePref({ muted: video.muted });
       syncMuteIcon();
       updateVolPop();
     };
@@ -1626,7 +1855,7 @@
   /* ── 相关推荐 ─────────────────────────────────────────────────────── */
   function paintRelated() {
     const cur = state.anime;
-    const others = allAnimes().filter((a) => a.id !== cur.id);
+    const others = allAnimes().filter((a) => a.id !== cur.id && (!cur.series || a.series !== cur.series));
     if (!others.length) { $("#relatedGrid").closest("section")?.remove(); return; }
     $("#relatedGrid").innerHTML = others.slice(0, 8).map((a) => `
       <a class="card reveal" href="watch.html?id=${encodeURIComponent(a.id)}">
@@ -1644,6 +1873,110 @@
       }), { rootMargin: "40px" });
       $$("#relatedGrid .reveal").forEach((x) => io.observe(x));
     } else $$("#relatedGrid .reveal").forEach((x) => x.classList.add("in"));
+  }
+
+  /* ── 系列聚合（series 字段）：同系列作品区 + 上一季/下一季切换 ───── */
+  function seasonLabel(a) {
+    const n = (a.episodeCount || a.total || 1);
+    const m = String(a.title || "").match(/第\s*([一二三四五六七八九十\d]+)\s*季/);
+    if (!m) return a.kind === "movie" || n <= 1 ? "剧场版" : (a.year ? `${a.year}` : "本篇");
+    return "第" + m[1] + "季";
+  }
+  function paintSeries() {
+    const cur = state.anime;
+    let sec = $("#seriesSection");
+    const bar = $("#seasonNav");
+    const seriesKey = cur.series;
+    if (!seriesKey) {
+      if (sec) sec.remove();
+      if (bar) bar.remove();
+      return;
+    }
+    const members = allAnimes().filter((a) => a.series === seriesKey)
+      .sort((a, b) => (a.year || 9999) - (b.year || 9999) || String(a.id).localeCompare(String(b.id)));
+    if (members.length <= 1) {
+      if (sec) sec.remove();
+      if (bar) bar.remove();
+      return;
+    }
+    // 上/下一季按钮放进 ep-toolbar 前
+    const toolbar = $(".ep-toolbar");
+    if (toolbar) {
+      if (!bar) {
+        const nb = document.createElement("span");
+        nb.id = "seasonNav";
+        nb.className = "season-nav";
+        toolbar.insertBefore(nb, toolbar.firstChild);
+      }
+      const idx = members.findIndex((a) => a.id === cur.id);
+      const prev = idx > 0 ? members[idx - 1] : null;
+      const next = idx >= 0 && idx < members.length - 1 ? members[idx + 1] : null;
+      const nb = $("#seasonNav");
+      nb.innerHTML = `
+        ${prev ? `<a class="btn btn-ghost" href="watch.html?id=${encodeURIComponent(prev.id)}" title="${esc(prev.title)}">← ${esc(seasonLabel(prev))}</a>` : ""}
+        ${next ? `<a class="btn btn-ghost" href="watch.html?id=${encodeURIComponent(next.id)}" title="${esc(next.title)}">${esc(seasonLabel(next))} →</a>` : ""}`;
+      nb.hidden = !prev && !next;
+    }
+    // 系列作品卡片区（页面底部，相关推荐上方）
+    if (!sec) {
+      sec = document.createElement("section");
+      sec.id = "seriesSection";
+      sec.className = "series-section";
+      const rel = $("#relatedGrid")?.closest(".section-head") || $("#relatedGrid");
+      if (rel && rel.parentNode) rel.parentNode.insertBefore(sec, rel);
+      else $(".watch-main")?.appendChild(sec);
+    }
+    sec.innerHTML = `
+      <div class="section-head"><h2>系列作品</h2><span class="rule"></span><span class="count">${members.length} 部</span></div>
+      <div class="grid" id="seriesGrid">
+        ${members.map((a) => `
+          <a class="card reveal${a.id === cur.id ? " is-current" : ""}" href="watch.html?id=${encodeURIComponent(a.id)}">
+            <div class="poster">
+              <img src="${esc(a.cover)}" alt="" loading="lazy" decoding="async">
+              ${a.rating ? `<span class="badge-rating">★ ${a.rating}</span>` : ""}
+              <span class="badge-eps">${a.total > 1 ? `${a.total} 集` : "剧场版"}</span>
+              ${a.id === cur.id ? `<span class="badge-cur">当前</span>` : ""}
+              <div class="play-hint"><span>${ICON.play}</span></div>
+            </div>
+            <div class="card-body"><div class="card-title">${esc(a.title)}</div>
+              <div class="card-sub">${esc(seasonLabel(a))}${a.year ? " · " + a.year : ""}</div></div>
+          </a>`).join("")}
+      </div>`;
+    if ("IntersectionObserver" in window) {
+      const io = new IntersectionObserver((es) => es.forEach((en) => {
+        if (en.isIntersecting) { en.target.classList.add("in"); io.unobserve(en.target); }
+      }), { rootMargin: "40px" });
+      $$("#seriesGrid .reveal").forEach((x) => io.observe(x));
+    } else $$("#seriesGrid .reveal").forEach((x) => x.classList.add("in"));
+  }
+
+  /* ── 启动 ─────────────────────────────────────────────────────────── */
+  /* ── 分享当前时间直达链接 ─────────────────────────────────────────── */
+  function shareUrlWithTime() {
+    const t = Math.floor(video.currentTime || 0);
+    const u = new URL(location.href.split("#")[0]);
+    u.searchParams.set("id", state.anime.id);
+    u.searchParams.set("ep", String(state.ep));
+    u.searchParams.set("t", String(t));
+    return u.href;
+  }
+  function copyShareTime() {
+    const link = shareUrlWithTime();
+    const done = () => showOsd(`${ICON.info}<span>已复制当前时间链接</span>`, 1400);
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(link).then(done, () => fallbackCopy(link, done));
+    else fallbackCopy(link, done);
+  }
+  function ensureShareTimeBtn() {
+    const bar = $(".ep-toolbar");
+    if (!bar || $("#btnShareTime")) return;
+    const b = document.createElement("button");
+    b.type = "button";
+    b.id = "btnShareTime";
+    b.className = "btn btn-ghost";
+    b.title = "复制带当前进度的链接";
+    b.innerHTML = "分享当前时间";
+    b.onclick = copyShareTime;
+    bar.insertBefore(b, bar.firstChild);
   }
 
   /* ── 启动 ─────────────────────────────────────────────────────────── */
@@ -1664,6 +1997,7 @@
       : (Store.lastEp(state.anime.id) || 1);
 
     paintEpGrid();
+    paintSeries();
     paintRelated();
     syncFavBtn();
     const favBtn = $("#btnFav");
@@ -1678,9 +2012,10 @@
     bindTouchGestures();
     applySubStyle();
     bindSubDrag();
+    ensureShareTimeBtn();
+    bindLocalSubtitleDrop();
     syncFullIcon();
-    syncMuteIcon();
-    updateVolPop();
+    applyPrefs();
 
     // 先拿字幕清单再载入，保证首帧就有字幕
     Subs.load().finally(() => loadEpisode(startEp, { resume: true }));

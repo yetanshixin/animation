@@ -37,3 +37,25 @@ _eo_pkg*/
 animehub-edgeone.zip
 _api_body.json
 _push2.py
+
+# UI / 临时运行产物
+_ui_state.json
+_ui_run.log
+_ui_*.log
+_ingest/
+_bench/
+_disney_frames/
+_mob_sub_test/
+_hero_test/
+_*.json
+_*.txt
+_*.html
+_*.log
+_*.h264
+_*.bat
+_*.mov
+_*.bin
+_shot_*.jpg
+
+# 例外：worker 代理源码必须跟踪；避免 *.js 通配误伤
+!worker/pages-deploy/_worker.js

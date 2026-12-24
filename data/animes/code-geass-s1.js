@@ -46,5 +46,6 @@ registerAnime({
     "23": "至少，与悲伤相伴",
     "24": "崩落的舞台",
     "25": "Zero"
-  }
+  },
+  "series": "code-geass"
 });

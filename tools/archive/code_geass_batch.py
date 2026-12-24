@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""少年骇客（Ben 10 2005）第1-4季 + 剧场版 Omnitrix的奥秘 上传：
-  python ben10_batch.py plan      → 扫描源文件生成 _b10_plan.json
-  python ben10_batch.py prepare   → 封面、数据文件、索引
-  python ben10_batch.py run       → 重封装（视频直拷 + 音频AAC）+ 边完成边上传（断点续传）
-  python ben10_batch.py upload    → 只补传已完成
+"""反叛的鲁路修 S1(25集)+S2(25集)+复活的鲁路修剧场版 上传：
+  python code_geass_batch.py plan      → 生成 _cg_plan.json
+  python code_geass_batch.py prepare   → 封面、字幕转 VTT、数据文件、索引
+  python code_geass_batch.py run       → 转码 1080p + 边完成边上传（断点续传）
+  python code_geass_batch.py upload    → 只补传已完成
 """
 import argparse
 import json
@@ -12,7 +12,6 @@ import os
 import re
 import socket
 import ssl
-import struct
 import subprocess
 import sys
 import threading
@@ -21,70 +20,73 @@ import urllib.parse
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
-ROOT = Path(__file__).parent
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 import transcode_any as T          # noqa: E402
 import release_upload as RU        # noqa: E402
 from add_anime import make_cover   # noqa: E402
 
-SRC_DIR = Path(r"D:/download/Ben 10")
-OUT_DIR = ROOT / "_transcoded" / "ben10"
+BASE = Path(r"H:/Code Geass [BD 1920x1080 HEVC x265 10bit]")
+S1_DIR = BASE / "Code Geass S1"
+S2_DIR = BASE / "Code Geass S2"
+MOVIE = BASE / "[MCE&U3][Code Geass ~Fukkatsu no Lelouch~][Movie][GB][BDrip_1080p][x264 AAC].mp4"
+OUT_DIR = ROOT / "_transcoded" / "codegeass"
 DONE_DIR = OUT_DIR / "_done"
-PLAN = ROOT / "_b10_plan.json"
-STATE = ROOT / "_b10_state.json"
-LOG = ROOT / "_b10_run.log"
+PLAN = ROOT / "_cg_plan.json"
+STATE = ROOT / "_cg_state.json"
+LOG = ROOT / "_cg_run.log"
+SUBS_DIR = ROOT / "assets" / "subs"
+SUBS_INDEX = SUBS_DIR / "index.json"
 ANIME_DIR = ROOT / "data" / "animes"
 INDEX = ANIME_DIR / "index.js"
-TITLES = ROOT / "_b10_titles_final.json"
+BGM = ROOT / "_cg_bgm.json"
 FF = T.FFMPEG
 CNW = 0x08000000
 BUDGET = int(1.80 * 1024 ** 3)
 LIMIT = int(1.85 * 1024 ** 3)
 VIDEO_KBPS = 3500
-STUDIO = "Cartoon Network Studios"
 
 SERIES = [
     {
-        "id": "ben-10-s1", "tag": "ben-10-s1",
-        "title": "少年骇客 第一季", "titleRomaji": "Ben 10 Season 1", "year": 2005,
-        "genres": ["动作", "科幻", "冒险", "动画"], "studio": STUDIO, "rating": 9.4,
-        "summary": "十岁男孩田小班在暑假旅行中偶然得到了外星装置 Omnitrix，从此可以变身成各种外星英雄。在爷爷马克与堂妹小玟的陪伴下，小班一边穿越美国旅行，一边与想要夺取 Omnitrix 的邪恶势力战斗，肩负起保卫世界的责任。",
-        "episodeCount": 13, "file": "ben-10-s1-ep{ep3}.mp4",
-        "cover": str(ROOT / "_b10_s1_cover.jpg"), "dir": "少年骇客 第1季", "season": "1",
+        "id": "code-geass-s1", "tag": "code-geass-s1",
+        "title": "反叛的鲁路修", "titleRomaji": "Code Geass: Lelouch of the Rebellion",
+        "year": 2006, "genres": ["科幻", "机战", "剧情", "悬疑"],
+        "studio": "Sunrise", "rating": 9.1, "bgm": "793",
+        "summary": "鲁路修本是神圣布里塔尼亚帝国的王子，母后遇害后与失明的妹妹娜娜莉被流放到11区。多年后他意外获得能让人绝对服从的力量「GEASS」，化名ZERO率领黑色骑士团，向帝国展开复仇与革命。",
+        "episodeCount": 25, "file": "code-geass-s1-ep{ep3}.mp4",
+        "cover": str(ROOT / "_cg_cover_s1.jpg"), "dir": S1_DIR, "kind": "tv", "subs": True,
     },
     {
-        "id": "ben-10-s2", "tag": "ben-10-s2",
-        "title": "少年骇客 第二季", "titleRomaji": "Ben 10 Season 2", "year": 2006,
-        "genres": ["动作", "科幻", "冒险", "动画"], "studio": STUDIO, "rating": 9.5,
-        "summary": "田小班、小玟和马克爷爷继续驾驶房车旅行并对抗威胁地球的敌人。随着小班掌握更多外星形态，他们会遇到永恒武士、阿尼莫博士以及来自外星的强大对手；在一次次冒险中，小班也逐渐学会为使用 Omnitrix 的力量负责。",
-        "episodeCount": 13, "file": "ben-10-s2-ep{ep3}.mp4",
-        "cover": str(ROOT / "_b10_s2_cover.jpg"), "dir": "少年骇客 第2季", "season": "2",
+        "id": "code-geass-s2", "tag": "code-geass-s2",
+        "title": "反叛的鲁路修 R2", "titleRomaji": "Code Geass: Lelouch of the Rebellion R2",
+        "year": 2008, "genres": ["科幻", "机战", "剧情", "悬疑"],
+        "studio": "Sunrise", "rating": 9.3, "bgm": "8",
+        "summary": "「东京决战」一年后，鲁路修在11区过着平凡的学生生活，却在与C.C.再次相遇后恢复记忆。为了建立妹妹娜娜莉能幸福生活的世界，他重新戴上ZERO的面具，率领黑色骑士团继续向布里塔尼亚帝国宣战。",
+        "episodeCount": 25, "file": "code-geass-s2-ep{ep3}.mp4",
+        "cover": str(ROOT / "_cg_cover_s2.jpg"), "dir": S2_DIR, "kind": "tv", "subs": True,
     },
     {
-        "id": "ben-10-s3", "tag": "ben-10-s3",
-        "title": "少年骇客 第三季", "titleRomaji": "Ben 10 Season 3", "year": 2006,
-        "genres": ["动作", "科幻", "冒险", "动画"], "studio": STUDIO, "rating": 9.5,
-        "summary": "田小班、小玟和马克爷爷继续旅行并保护地球。小班在使用 Omnitrix 对抗永恒武士、阿尼莫博士和其他外星敌人的过程中，发现新的变身形态，也逐渐面对与 Omnitrix 有关的危险。",
-        "episodeCount": 13, "file": "ben-10-s3-ep{ep3}.mp4",
-        "cover": str(ROOT / "_b10_s3_cover.jpg"), "dir": "少年骇客 第3季", "season": "3",
-    },
-    {
-        "id": "ben-10-s4", "tag": "ben-10-s4",
-        "title": "少年骇客 第四季", "titleRomaji": "Ben 10 Season 4", "year": 2007,
-        "genres": ["动作", "科幻", "冒险", "动画"], "studio": STUDIO, "rating": 9.4,
-        "summary": "暑假即将结束，田小班、小玟和马克爷爷仍在旅途中对抗新的威胁。小班面对永恒武士、阿尼莫博士等敌人，并在 Omnitrix 的秘密逐渐揭开、地球遭遇重大危机时承担起保护家人和世界的责任。",
-        "episodeCount": 10, "file": "ben-10-s4-ep{ep3}.mp4",
-        "cover": str(ROOT / "_b10_s4_cover.jpg"), "dir": "少年骇客 第4季", "season": "4",
-    },
-    {
-        "id": "ben-10-secret-of-the-omnitrix-2007", "tag": "ben-10-secret-of-the-omnitrix-2007",
-        "title": "少年骇客：Omnitrix的奥秘", "titleRomaji": "Ben 10: Secret of the Omnitrix", "year": 2007,
-        "genres": ["动作", "科幻", "冒险", "动画"], "studio": STUDIO, "rating": 8.8,
-        "summary": "就在田小班与董悟博士战斗之时，一道不明光线启动了 Omnitrix 的自毁模式。钻金刚在收到信号后赶来与小班汇合，一行人前往外太空寻找 Omnitrix 的发明者，以阻止自毁模式继续运行、危害宇宙安全。",
-        "episodeCount": 1, "file": "ben-10-secret-of-the-omnitrix-2007.mp4",
-        "cover": str(ROOT / "_b10_mv_cover.jpg"), "movie": "少年骇客：Omnitrix的奥秘.mp4", "title1": "Omnitrix的奥秘",
+        "id": "code-geass-fukkatsu-no-lelouch-2019", "tag": "code-geass-fukkatsu-no-lelouch-2019",
+        "title": "Code Geass 复活的鲁路修", "titleRomaji": "Code Geass: Lelouch of the Re;surrection",
+        "year": 2019, "genres": ["科幻", "机战", "剧情"],
+        "studio": "Sunrise", "rating": 8.7, "bgm": "199228",
+        "summary": "光和2年，世界以超合众国为中心迎来和平，但以ZERO身份行动的朱雀与娜娜莉在难民营慰问时被谜之Knightmare掳走。卡莲、罗伊德等人潜入吉尔克斯坦王国营救，而传说中已死的鲁路修也卷入其中。",
+        "episodeCount": 1, "file": "code-geass-fukkatsu-no-lelouch-2019.mp4",
+        "cover": str(ROOT / "_cg_cover_movie.jpg"), "dir": None, "kind": "movie", "subs": False,
     },
 ]
+
+
+def load_titles(sid, n):
+    data = json.loads(BGM.read_text(encoding="utf-8"))
+    try:
+        from opencc import OpenCC
+        cc = OpenCC("t2s")
+        conv = cc.convert
+    except Exception:
+        conv = lambda s: s
+    eps = sorted(data[sid]["episodes"], key=lambda x: x[0])
+    return {i + 1: conv(t.strip()) for i, (_, t) in enumerate(eps[:n])}
 
 
 def log(msg):
@@ -100,27 +102,25 @@ def log(msg):
 # ────────────────────────── plan ──────────────────────────
 def build_plan():
     plan = {"series": []}
-    titles = json.loads(TITLES.read_text(encoding="utf-8"))
     for s in SERIES:
+        titles = load_titles(s["bgm"], s["episodeCount"])
         items = []
-        if "dir" in s:
-            d = SRC_DIR / s["dir"]
-            arr = titles[s["season"]]
-            for f in sorted(d.glob("*.mp4")):
-                m = re.search(r"第(\d+)话\.mp4$", f.name)
+        if s["kind"] == "tv":
+            for f in sorted(s["dir"].glob("*.mkv")):
+                m = re.search(r"S[12] (\d{2}) \[", f.name)
                 if not m:
                     continue
                 ep = int(m.group(1))
                 items.append({
-                    "tag": s["tag"], "ep": ep, "title": arr[ep - 1],
+                    "tag": s["tag"], "ep": ep, "title": titles.get(ep, ""),
                     "name": s["file"].replace("{ep3}", f"{ep:03d}"),
-                    "src": str(f), "kind": "annexb",
+                    "src": str(f), "kind": "transcode", "subs": True,
                 })
             items.sort(key=lambda x: x["ep"])
         else:
             items.append({
-                "tag": s["tag"], "ep": 1, "title": s["title1"],
-                "name": s["file"], "src": str(SRC_DIR / s["movie"]), "kind": "annexb",
+                "tag": s["tag"], "ep": 1, "title": titles.get(1, s["title"]),
+                "name": s["file"], "src": str(MOVIE), "kind": "transcode", "subs": False,
             })
         if len(items) != s["episodeCount"]:
             sys.exit(f"{s['id']} 集数不符：{len(items)} != {s['episodeCount']}")
@@ -128,7 +128,8 @@ def build_plan():
             "meta": {k: s[k] for k in ("id", "tag", "title", "titleRomaji", "year",
                                        "genres", "studio", "rating", "summary",
                                        "episodeCount", "file")},
-            "cover": s["cover"], "items": items,
+            "cover": s["cover"],
+            "items": items,
         })
     PLAN.write_text(json.dumps(plan, ensure_ascii=False, indent=1), encoding="utf-8")
     print("plan:", {s["meta"]["id"]: len(s["items"]) for s in plan["series"]})
@@ -137,6 +138,146 @@ def build_plan():
 
 def load_plan():
     return json.loads(PLAN.read_text(encoding="utf-8"))
+
+
+# ────────────────────────── 字幕（MKV 内封 ASS → VTT） ──────────────────────────
+CN_STYLES = {"Default", "*Default", "opc", "edc", "Masquerade-c", "IN_cht", "os"}
+JP_STYLES = {"opj", "edj", "Masquerade-j", "IN_jap"}
+
+
+def ass_time(s):
+    m = re.match(r"(\d+):(\d+):(\d+(?:\.\d+)?)", s.strip())
+    if not m:
+        return 0.0
+    return int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3))
+
+
+def ass_plain(raw):
+    s = re.sub(r"\{[^}]*\}", "", raw)
+    s = s.replace(r"\N", "\n").replace(r"\n", "\n").replace(r"\h", " ")
+    lines = [ln.strip() for ln in s.split("\n")]
+    return "\n".join(x for x in lines if x)
+
+
+def vtt_time(t):
+    ms = max(0, int(round(t * 1000)))
+    h, ms = divmod(ms, 3600000)
+    m, ms = divmod(ms, 60000)
+    sec, ms = divmod(ms, 1000)
+    return f"{h:02d}:{m:02d}:{sec:02d}.{ms:03d}"
+
+
+def parse_ass_events(path):
+    txt = path.read_text(encoding="utf-8", errors="replace")
+    sep = {}
+    for line in txt.splitlines():
+        if not line.startswith("Dialogue:"):
+            continue
+        p = line.split(",", 9)
+        if len(p) < 10:
+            continue
+        st, en, style = ass_time(p[1]), ass_time(p[2]), p[3].strip()
+        if en <= st:
+            continue
+        if style in CN_STYLES or style in JP_STYLES:
+            key = (round(st, 2), round(en, 2))
+            slot = sep.setdefault(key, {"cn": [], "jp": [], "t": (st, en)})
+            text = ass_plain(p[9])
+            if not text:
+                continue
+            lines = [x.strip() for x in text.split("\n") if x.strip()]
+            (slot["cn"] if style in CN_STYLES else slot["jp"]).extend(lines)
+    cues = []
+    for (_, _), slot in sep.items():
+        lines, seen = [], set()
+        for x in slot["cn"] + slot["jp"]:
+            if x in seen:
+                continue
+            seen.add(x)
+            lines.append(x)
+        if lines:
+            cues.append((slot["t"][0], slot["t"][1], "\n".join(lines)))
+    cues.sort(key=lambda c: (c[0], c[1]))
+    return cues
+
+
+def write_vtt(cues, dst):
+    parts = ["WEBVTT\n"]
+    for st, en, text in cues:
+        parts.append(f"{vtt_time(st)} --> {vtt_time(en)}\n{text}\n")
+    dst.write_text("\n".join(parts) + "\n", encoding="utf-8")
+
+
+def extract_track(src, sidx, dst):
+    r = subprocess.run([FF, "-y", "-hide_banner", "-loglevel", "error",
+                        "-i", str(src), "-map", f"0:{sidx}", "-c:s", "ass", "-f", "ass", str(dst)],
+                       capture_output=True, encoding="utf-8", errors="replace", creationflags=CNW)
+    return r.returncode == 0 and dst.exists()
+
+
+def is_trad(path):
+    txt = path.read_text(encoding="utf-8", errors="replace")
+    texts = []
+    for line in txt.splitlines():
+        if line.startswith("Dialogue:"):
+            p = line.split(",", 9)
+            if len(p) >= 10:
+                texts.append(ass_plain(p[9]))
+    sample = "".join(texts[:200])[:8000]
+    try:
+        from opencc import OpenCC
+        cc = OpenCC("t2s")
+        conv = cc.convert(sample)
+        diff = sum(1 for a, b in zip(sample, conv) if a != b)
+        return diff > len(sample) * 0.02
+    except Exception:
+        return False
+
+
+def prepare_subs(plan):
+    SUBS_DIR.mkdir(parents=True, exist_ok=True)
+    idx = json.loads(SUBS_INDEX.read_text(encoding="utf-8")) if SUBS_INDEX.exists() else {}
+    tmp_dir = ROOT / "_cg_subs_tmp"
+    tmp_dir.mkdir(exist_ok=True)
+    ok = fail = 0
+    for s in plan["series"]:
+        aid = s["meta"]["id"]
+        if not s["items"][0].get("subs"):
+            continue
+        ep_map = {}
+        for it in s["items"]:
+            ap = [tmp_dir / f"{it['name'][:-4]}_{k}.ass" for k in (2, 3)]
+            if not (extract_track(it["src"], 2, ap[0]) and extract_track(it["src"], 3, ap[1])):
+                print(f"[FAIL] 抽取字幕失败 {it['name']}")
+                fail += 1
+                continue
+            if is_trad(ap[0]) == is_trad(ap[1]):
+                order = [(ap[0], False, "简日", ""), (ap[1], True, "繁日", "-cht")]
+            else:
+                ti = 1 if is_trad(ap[1]) else 0
+                si = 1 - ti
+                order = [(ap[si], False, "简日", ""), (ap[ti], True, "繁日", "-cht")]
+            sub_list = []
+            for p, _trad, label, suffix in order:
+                cues = parse_ass_events(p)
+                fname = f"{it['name'][:-4]}{suffix}.vtt"
+                write_vtt(cues, SUBS_DIR / fname)
+                sub_list.append({"src": fname, "label": label, "lang": "zh"})
+                ok += 1
+            ep_map[str(it["ep"])] = sub_list
+            for p in ap:
+                try:
+                    p.unlink()
+                except OSError:
+                    pass
+        idx[aid] = ep_map
+        print(f"[字幕] {aid}: {len(ep_map)} 集")
+    SUBS_INDEX.write_text(json.dumps(idx, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"字幕完成：{ok} 个 VTT，失败 {fail}")
+    try:
+        tmp_dir.rmdir()
+    except OSError:
+        pass
 
 
 # ────────────────────────── 数据 / 封面 ──────────────────────────
@@ -180,10 +321,11 @@ def prepare():
         make_cover(s["cover"], s["meta"]["id"])
         write_anime_js(s)
     update_index([s["meta"]["id"] for s in plan["series"]])
+    prepare_subs(plan)
     print("prepare 完成")
 
 
-# ────────────────────────── 转码 / 重封装 ──────────────────────────
+# ────────────────────────── 转码 ──────────────────────────
 def out_path(item):
     return OUT_DIR / item["name"]
 
@@ -213,11 +355,6 @@ def process_one(item):
     except OSError:
         pass
 
-    if item.get("kind") == "remux":
-        return process_remux(item, tmp, final, done)
-    if item.get("kind") == "annexb":
-        return process_annexb(item, tmp, final, done)
-
     src = item["src"]
     dur, codec, w, h, hdr = T.probe(src)
     vidx, tracks = T.probe_streams(src)
@@ -228,7 +365,13 @@ def process_one(item):
     vkbps = target_kbps(dur, VIDEO_KBPS)
     for attempt in range(4):
         vf = "format=yuv420p"
-        hwdecs = ["hevc_cuvid", None] if codec == "hevc" else [None]
+        hwdecs = []
+        if codec == "hevc":
+            hwdecs = ["hevc_cuvid", None]
+        elif codec == "h264":
+            hwdecs = ["h264_cuvid", None]
+        else:
+            hwdecs = [None]
         ok = False
         r = None
         for hw in hwdecs:
@@ -275,161 +418,6 @@ def process_one(item):
         return "ok"
     log(f"[TC-FAIL] {item['name']} 重试耗尽")
     return "fail"
-
-
-def _mp4_boxes(data, start, end):
-    out, p = [], start
-    while p + 8 <= end:
-        size, typ = struct.unpack(">I4s", data[p:p + 8]); hdr = 8
-        if size == 1:
-            size = struct.unpack(">Q", data[p + 8:p + 16])[0]; hdr = 16
-        elif size == 0:
-            size = end - p
-        if size < hdr:
-            break
-        out.append((typ, p, p + size, hdr))
-        p += size
-    return out
-
-
-def _mp4_child(data, box, name):
-    for c in _mp4_boxes(data, box[1] + box[3], box[2]):
-        if c[0] == name:
-            return c
-    return None
-
-
-def extract_video_annexb(src, dst):
-    """这类 mp4 的 avcC 里没有 SPS/PPS，样本本身是 Annex-B（00 00 00 01 起始码）。
-    按样本表把视频轨拼成裸 h264 流，供 ffmpeg -f h264 读取。"""
-    import struct
-    data = Path(src).read_bytes()
-    top = _mp4_boxes(data, 0, len(data))
-    moov = next((b for b in top if b[0] == b"moov"), None)
-    if not moov:
-        raise RuntimeError("no moov")
-    vt = None
-    for t in _mp4_boxes(data, moov[1] + moov[3], moov[2]):
-        if t[0] != b"trak":
-            continue
-        mdia = _mp4_child(data, t, b"mdia")
-        hdlr = _mp4_child(data, mdia, b"hdlr")
-        if data[hdlr[1] + hdlr[3] + 8:hdlr[1] + hdlr[3] + 12] == b"vide":
-            vt = t
-    mdia = _mp4_child(data, vt, b"mdia")
-    minf = _mp4_child(data, mdia, b"minf")
-    stbl = _mp4_child(data, minf, b"stbl")
-    kids = _mp4_boxes(data, stbl[1] + stbl[3], stbl[2])
-    def payload(b):
-        return data[b[1] + b[3]:b[2]]
-    stsz = next(k for k in kids if k[0] == b"stsz"); buf = payload(stsz)
-    ss, cnt = struct.unpack(">II", buf[4:12])
-    sizes = list(struct.unpack(">" + "I" * cnt, buf[12:12 + 4 * cnt])) if ss == 0 else [ss] * cnt
-    stco = next(k for k in kids if k[0] == b"stco"); buf = payload(stco)
-    n = struct.unpack(">I", buf[4:8])[0]
-    offs = list(struct.unpack(">" + "I" * n, buf[8:8 + 4 * n]))
-    stsc = next(k for k in kids if k[0] == b"stsc"); buf = payload(stsc)
-    n2 = struct.unpack(">I", buf[4:8])[0]
-    sc = [struct.unpack(">III", buf[8 + i * 12:20 + i * 12]) for i in range(n2)]
-    out = bytearray()
-    sp = 0
-    for ci in range(n):
-        spc = sc[0][1]
-        for fc, s, _d in sc:
-            if fc <= ci + 1: spc = s
-            else: break
-        pos = offs[ci]
-        for _ in range(spc):
-            out += data[pos:pos + sizes[sp]]
-            pos += sizes[sp]; sp += 1
-    Path(dst).write_bytes(bytes(out))
-    return sp, len(out)
-
-
-def process_annexb(item, tmp, final, done):
-    """源 mp4 的 h264 样本是 Annex-B 封装（avcC 缺 SPS/PPS）→ 抽裸流重编码 1080p H.264 3500k。"""
-    src = item["src"]
-    dur, codec, w, h, hdr = T.probe(src)
-    if dur <= 0:
-        log(f"[TC-FAIL] {item['name']} 读不到时长")
-        return "fail"
-    raw = OUT_DIR / (final.stem + ".h264")
-    try:
-        nframes, nbytes = extract_video_annexb(src, raw)
-        log(f"[EXTRACT] {item['name']} {nframes} 帧 {nbytes / 2**20:.0f}MB")
-    except Exception as e:
-        log(f"[TC-FAIL] {item['name']} 抽流失败: {e}")
-        return "fail"
-    vkbps = target_kbps(dur, VIDEO_KBPS)
-    try:
-        for attempt in range(4):
-            cmd = [FF, "-y", "-hide_banner", "-loglevel", "error",
-                   "-framerate", "25", "-f", "h264", "-i", str(raw),
-                   "-i", src, "-map", "0:v:0", "-map", "1:a:0",
-                   "-sn", "-dn", "-map_chapters", "-1",
-                   "-c:v", "h264_nvenc", "-preset", "p5", "-tune", "hq",
-                   "-b:v", f"{vkbps}k", "-maxrate", f"{vkbps}k", "-bufsize", f"{vkbps * 2}k",
-                   "-profile:v", "high", "-pix_fmt", "yuv420p",
-                   "-c:a", "aac", "-b:a", "128k", "-ac", "2",
-                   "-movflags", "+faststart", str(tmp)]
-            t0 = time.time()
-            r = subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace", creationflags=CNW)
-            if r.returncode != 0 or not tmp.exists():
-                log(f"[TC-FAIL] {item['name']} ffmpeg 失败: {r.stderr[-200:]}")
-                return "fail"
-            size = tmp.stat().st_size
-            od = T.probe_duration(str(tmp))
-            if size > LIMIT:
-                log(f"[RETRY] {item['name']} 输出 {size / 2**30:.2f}GB 超 1.85GB，降码率重试")
-                vkbps = int(vkbps * 0.93); tmp.unlink(); continue
-            if dur and abs(od - dur) > 10:
-                log(f"[RETRY] {item['name']} 时长差 {abs(od - dur):.0f}s，重试")
-                tmp.unlink(); continue
-            os.replace(tmp, final)
-            done.write_text(json.dumps({"size": size, "vkbps": vkbps, "dur": od}), encoding="utf-8")
-            log(f"[TC-OK] {item['name']} {size / 2**20:.0f}MB {vkbps}k {w}x{h} {time.time()-t0:.0f}s")
-            return "ok"
-        log(f"[TC-FAIL] {item['name']} 重试耗尽")
-        return "fail"
-    finally:
-        try: raw.unlink()
-        except OSError: pass
-
-
-def process_remux(item, tmp, final, done):
-    # 源已 1080p H.264 且硬字幕：视频流原样拷贝，只把 5.1 音轨转 AAC 128k 立体声并加 faststart
-    src = item["src"]
-    dur, codec, w, h, hdr = T.probe(src)
-    vidx, tracks = T.probe_streams(src)
-    pick = T.pick_audio(tracks)
-    if dur <= 0:
-        log(f"[TC-FAIL] {item['name']} 读不到时长")
-        return "fail"
-    cmd = [FF, "-y", "-hide_banner", "-loglevel", "error",
-           "-i", src, "-map", f"0:{vidx}"]
-    cmd += ["-map", f"0:{pick['idx']}"] if pick else ["-an"]
-    cmd += ["-sn", "-dn", "-map_chapters", "-1",
-            "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-ac", "2",
-            "-movflags", "+faststart", str(tmp)]
-    t0 = time.time()
-    r = subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace", creationflags=CNW)
-    if r.returncode != 0 or not tmp.exists():
-        log(f"[TC-FAIL] {item['name']} remux 失败: {r.stderr[-200:]}")
-        return "fail"
-    size = tmp.stat().st_size
-    od = T.probe_duration(str(tmp))
-    if size > LIMIT:
-        log(f"[TC-FAIL] {item['name']} remux {size / 2**30:.2f}GB 超限")
-        tmp.unlink()
-        return "fail"
-    if dur and abs(od - dur) > 10:
-        log(f"[TC-FAIL] {item['name']} remux 时长差 {abs(od - dur):.0f}s")
-        tmp.unlink()
-        return "fail"
-    os.replace(tmp, final)
-    done.write_text(json.dumps({"size": size, "vkbps": 0, "dur": od, "kind": "copy"}), encoding="utf-8")
-    log(f"[TC-OK] {item['name']} {size / 2**20:.0f}MB remux-1080p {w}x{h} {time.time()-t0:.0f}s")
-    return "ok"
 
 
 # ────────────────────────── 上传 ──────────────────────────
@@ -610,7 +598,7 @@ def run(workers=2, only_upload=False):
                 except Exception as e:
                     log(f"[UP-ERR] {it['name']} {type(e).__name__}: {e}")
                 did = True
-                break   # 重新扫描，保持顺序
+                break
             if not did:
                 if all_tc_done.is_set():
                     left = [it["name"] for it in pending]

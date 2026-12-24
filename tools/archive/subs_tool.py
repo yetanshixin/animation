@@ -32,7 +32,7 @@ from pathlib import Path
 
 FFMPEG = r"D:/develop/Python/Lib/site-packages/imageio_ffmpeg/binaries/ffmpeg-win-x86_64-v9.0.2.exe"
 
-ROOT = Path(__file__).parent
+ROOT = Path(__file__).resolve().parents[2]
 SUBS_DIR = ROOT / "assets" / "subs"
 COVER_DIR = ROOT / "assets" / "cover"
 INDEX = SUBS_DIR / "index.json"

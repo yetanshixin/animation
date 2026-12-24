@@ -21,5 +21,6 @@ registerAnime({
   "episodeCount": 1,
   "episodeTitles": {
     "1": "Code Geass 复活的鲁路修"
-  }
+  },
+  "series": "code-geass"
 });

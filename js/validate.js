@@ -9,6 +9,7 @@
     "id", "title", "titleRomaji", "year", "season", "genres", "status",
     "rating", "studio", "summary", "featured", "release", "episodeCount",
     "episodeTitles", "episodes", "kind", "cover", "banner",
+    "series", "cast",
   ]);
 
   function check() {

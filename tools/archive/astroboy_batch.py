@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""把 142 个旧 720p/低码率资源重转最高清并替换上传：
-  python hd_reupload.py plan     → 生成 _hd_plan.json
-  python hd_reupload.py run      → 转码(2 并发) + 边完成边替换上传（可重复续跑）
-  python hd_reupload.py upload   → 只跑上传（补传已完成）
-规范：单文件总预算 1.80GiB（GitHub 单文件上限 2GB，留安全余量），源最高分辨率保留，码率尽量打满。
+"""铁臂阿童木 (2003, 50集 AI高清熟肉) 上传：
+  python astroboy_batch.py plan      → 扫描源文件生成 _ab_plan.json
+  python astroboy_batch.py prepare   → 封面、数据文件、索引
+  python astroboy_batch.py run       → 转码 1080p + 边完成边上传（断点续传）
+  python astroboy_batch.py upload    → 只补传已完成
 """
 import argparse
 import json
@@ -20,23 +20,38 @@ import urllib.parse
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
-ROOT = Path(__file__).parent
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 import transcode_any as T          # noqa: E402
 import release_upload as RU        # noqa: E402
-import transcode as TG             # noqa: E402
+from add_anime import make_cover   # noqa: E402
 
+SRC_DIR = Path(r"D:/download/astroboy03AIHD（熟肉）")
+OUT_DIR = ROOT / "_transcoded" / "astroboy"
+DONE_DIR = OUT_DIR / "_done"
+PLAN = ROOT / "_ab_plan.json"
+STATE = ROOT / "_ab_state.json"
+LOG = ROOT / "_ab_run.log"
+ANIME_DIR = ROOT / "data" / "animes"
+INDEX = ANIME_DIR / "index.js"
+TITLES_CN = ROOT / "_ab_titles_cn.json"
 FF = T.FFMPEG
 CNW = 0x08000000
-PLAN = ROOT / "_hd_plan.json"
-OUT_DIR = ROOT / "_transcoded" / "hd"
-DONE_DIR = OUT_DIR / "_done"
-STATE = ROOT / "_hd_state.json"
-LOG = ROOT / "_hd_run.log"
 BUDGET = int(1.80 * 1024 ** 3)
 LIMIT = int(1.85 * 1024 ** 3)
-HDR_VF = ("zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,"
-          "tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p")
+VIDEO_KBPS = 3500
+
+SERIES = [
+    {
+        "id": "astro-boy-2003", "tag": "astro-boy-2003",
+        "title": "铁臂阿童木", "titleRomaji": "Astro Boy (2003)", "year": 2003,
+        "genres": ["科幻", "冒险", "动作", "机战"],
+        "studio": "手冢制作", "rating": 8.7,
+        "summary": "2003 年，天马博士以已故儿子飞雄为蓝本制造了拥有十万马力的少年机器人阿童木。阿童木与茶水博士、妹妹乌兰以及伙伴们一起，在人类与机器人共存的世界中展开一连串冒险，守护着友情与和平。",
+        "episodeCount": 50, "file": "astro-boy-2003-ep{ep3}.mp4",
+        "cover": str(ROOT / "_ab_cover_db.jpg"),
+    },
+]
 
 
 def log(msg):
@@ -49,91 +64,91 @@ def log(msg):
         pass
 
 
+# ────────────────────────── plan ──────────────────────────
 def build_plan():
+    plan = {"series": []}
+    titles = {int(k): v for k, v in json.loads(TITLES_CN.read_text(encoding="utf-8")).items()}
+    s = SERIES[0]
     items = []
-
-    def add(tag, name, **kw):
-        d = {"tag": tag, "name": name, "kind": "av", "max_h": None, "vcap": 3500,
-             "src": "", "audio_src": "", "label": name}
-        d.update(kw)
-        items.append(d)
-
-    # ── Arcane S1/S2（4K HDR 源，2160p 方案） ──
-    s1_dir = Path(r"H:/双城之战/第一季/[UHD.BluRay][2160p][x265][国英双音轨][简繁内封字幕]")
-    s2_dir = Path(r"H:/双城之战/第二季/[4K][超分][2160p][简繁内封字幕]")
-    def ep_of(p):
-        m = re.search(r"S0\dE(\d+)", p.name, re.I) or re.search(r"\[(\d{2})\]", p.name)
-        return int(m.group(1)) if m else 0
-    for ep, p in sorted(((ep_of(p), p) for p in s1_dir.glob("*.mkv"))):
-        if ep:
-            add("arcane-s1", f"arcane-s1-ep{ep:03d}.mp4", src=str(p), vcap=5000)
-    for ep, p in sorted(((ep_of(p), p) for p in s2_dir.glob("*.mkv"))):
-        if ep:
-            add("arcane-s2", f"arcane-s2-ep{ep:03d}.mp4", src=str(p), vcap=5000)
-
-    # ── Ghibli 30 部 ──
-    gdirs = {}
-    for d in TG.SRC_ROOT.iterdir():
-        if d.is_dir():
-            meta = TG.pick_meta(d.name)
-            mkv = TG.find_mkv(d)
-            if meta and mkv:
-                gdirs[meta[0]] = str(mkv)
-    gdirs["aya-and-the-witch-2021"] = str(next(Path(r"H:/阿雅与魔女 蓝光 REMUX").glob("*.mkv")))
-    gdirs["the-boy-and-the-heron-2023"] = str(next(Path(r"H:/你想活出怎样的人生").glob("*.mkv")))
-    import glob
-    for f in sorted(glob.glob(str(ROOT / "data" / "animes" / "*.js"))):
-        if f.endswith("index.js"):
+    for f in sorted(SRC_DIR.glob("*.mp4")):
+        m = re.search(r"\]\[(\d{2})\]\[", f.name)
+        if not m:
             continue
-        txt = open(f, encoding="utf-8").read()
-        if '"tag": "ghibli"' not in txt:
-            continue
-        slug = os.path.basename(f)[:-3]
-        m = re.search(r'"file":\s*"([^"]+)"', txt)
-        name = m.group(1).replace("{ep3}", "001") if m else f"{slug}.mp4"
-        src = gdirs.get(slug)
-        if not src:
-            raise SystemExit(f"找不到吉卜力源: {slug}")
-        add("ghibli", name, src=src, vcap=3500,
-            max_h=(1080 if slug == "the-boy-and-the-heron-2023" else None),
-            label=slug)
-
-    # ── Disney 94 部（排除 mickeys-once-upon-a-christmas-1999） ──
-    dplan = json.load(open(ROOT / "_disney_plan.json", encoding="utf-8"))
-    low = {"mickeys-once-upon-a-christmas-1999"}
-    for x in dplan:
-        if x["action"] != "transcode" or x["id"] in low:
-            continue
-        name = f'{x["id"]}.mp4'
-        if x["id"] == "robin-hood-1973":
-            vdir = Path(x["path"]).parent
-            v1080 = str(next(vdir.glob("*1080p*RARBG.mp4")))
-            add("disney", name, kind="robin", src=v1080, audio_src=x["path"], label=x["id"])
-            continue
-        src = x["path"]
-        if not os.path.exists(src):
-            if x["id"] == "maleficent-2014":
-                cand = [y for y in glob.glob("H:/迪士尼/**/沉睡魔咒*/*.mp4", recursive=True)
-                        if os.path.getsize(y) > 3 * 10 ** 9]
-                if cand:
-                    src = cand[0]
-        if not os.path.exists(src):
-            raise SystemExit(f"迪士尼源不存在: {x['id']} {src}")
-        add("disney", name, src=src, vcap=3500, max_h=1080, label=x["id"])
-    toy = next(Path(r"H:/迪士尼/迪士尼动画电影合集珍藏版03").glob(
-        "玩具总动员：遗忘的时光.Toy Story.That.Time.Forgot.2014*"))
-    add("disney", "toy-story-that-time-forgot-2014.mp4",
-        src=str(next(toy.glob("*.mkv"))), vcap=3500, max_h=1080,
-        label="toy-story-that-time-forgot-2014")
-
-    PLAN.write_text(json.dumps(items, ensure_ascii=False, indent=1), encoding="utf-8")
-    from collections import Counter
-    print("plan:", len(items), Counter(x["tag"] for x in items))
-    return items
+        ep = int(m.group(1))
+        items.append({
+            "tag": s["tag"], "ep": ep, "title": titles.get(ep, ""),
+            "name": s["file"].replace("{ep3}", f"{ep:03d}"),
+            "src": str(f),
+        })
+    items.sort(key=lambda x: x["ep"])
+    if len(items) != s["episodeCount"]:
+        sys.exit(f"{s['id']} 集数不符：{len(items)}")
+    plan["series"].append({
+        "meta": {k: s[k] for k in ("id", "tag", "title", "titleRomaji", "year",
+                                   "genres", "studio", "rating", "summary",
+                                   "episodeCount", "file")},
+        "cover": s["cover"], "items": items,
+    })
+    PLAN.write_text(json.dumps(plan, ensure_ascii=False, indent=1), encoding="utf-8")
+    print("plan:", {s["meta"]["id"]: len(s["items"]) for s in plan["series"]})
+    return plan
 
 
 def load_plan():
     return json.loads(PLAN.read_text(encoding="utf-8"))
+
+
+# ────────────────────────── 数据 / 封面 ──────────────────────────
+def write_anime_js(s):
+    m = s["meta"]
+    data = {
+        "id": m["id"], "title": m["title"], "titleRomaji": m["titleRomaji"],
+        "year": m["year"], "genres": m["genres"], "status": "已完结",
+        "rating": m["rating"], "studio": m["studio"], "summary": m["summary"],
+        "release": {"tag": m["tag"], "file": m["file"]},
+        "episodeCount": m["episodeCount"],
+        "episodeTitles": {str(it["ep"]): it["title"] for it in s["items"]},
+    }
+    code = f'''/* {m["title"]} —— {m["titleRomaji"]} ({m["year"]})
+ * 封面按约定自动读取：assets/cover/{m["id"]}.jpg */
+registerAnime({json.dumps(data, ensure_ascii=False, indent=2)});
+'''
+    (ANIME_DIR / f'{m["id"]}.js').write_text(code, encoding="utf-8")
+
+
+def update_index(ids):
+    txt = INDEX.read_text(encoding="utf-8")
+    m = re.search(r"window\.__ANIME_FILES__\s*=\s*\[(.*?)\];", txt, re.S)
+    if not m:
+        sys.exit("index.js 里找不到 __ANIME_FILES__")
+    files = set(re.findall(r'"([^"]+)"', m.group(1)))
+    files.update(f"{i}.js" for i in ids)
+    files = sorted(files)
+    block = "window.__ANIME_FILES__ = [\n" + "".join(f'  "{f}",\n' for f in files) + "];"
+    txt = txt[:m.start()] + block + txt[m.end():]
+    INDEX.write_text(txt, encoding="utf-8")
+    print(f"index.js 已登记 {len(files)} 部")
+
+
+def prepare():
+    if not PLAN.exists():
+        plan = build_plan()
+    else:
+        plan = load_plan()
+    for s in plan["series"]:
+        make_cover(s["cover"], s["meta"]["id"])
+        write_anime_js(s)
+    update_index([s["meta"]["id"] for s in plan["series"]])
+    print("prepare 完成")
+
+
+# ────────────────────────── 转码 / 重封装 ──────────────────────────
+def out_path(item):
+    return OUT_DIR / item["name"]
+
+
+def done_path(item):
+    return DONE_DIR / (item["name"] + ".ok")
 
 
 def target_kbps(dur, cap):
@@ -143,20 +158,7 @@ def target_kbps(dur, cap):
     return max(600, int(min(cap, total - 128)))
 
 
-# ────────────────────────── 转码 ──────────────────────────
-def out_path(item):
-    return OUT_DIR / item["name"]
-
-
-def done_path(item):
-    return DONE_DIR / (item["name"] + ".ok")
-
-
-def probe_file(p):
-    return T.probe(str(p))
-
-
-def transcode_one(item):
+def process_one(item):
     final = out_path(item)
     done = done_path(item)
     if done.exists() and final.exists():
@@ -170,24 +172,22 @@ def transcode_one(item):
     except OSError:
         pass
 
-    if item["kind"] == "robin":
-        return transcode_robin(item, tmp, final, done)
+    if item.get("kind") == "remux":
+        return process_remux(item, tmp, final, done)
 
     src = item["src"]
-    dur, codec, w, h, hdr = probe_file(src)
+    dur, codec, w, h, hdr = T.probe(src)
     vidx, tracks = T.probe_streams(src)
     pick = T.pick_audio(tracks)
     if dur <= 0:
         log(f"[TC-FAIL] {item['name']} 读不到时长")
         return "fail"
-    vkbps = target_kbps(dur, item["vcap"])
+    vkbps = target_kbps(dur, VIDEO_KBPS)
     for attempt in range(4):
-        scale = ""
-        if item["max_h"] and h > item["max_h"]:
-            scale = f"scale=-2:{item['max_h']},"
-        vf = scale + (HDR_VF if hdr else "format=yuv420p")
+        vf = "format=yuv420p"
         hwdecs = ["hevc_cuvid", None] if codec == "hevc" else [None]
         ok = False
+        r = None
         for hw in hwdecs:
             cmd = [FF, "-y", "-hide_banner", "-loglevel", "error"]
             if hw:
@@ -195,8 +195,6 @@ def transcode_one(item):
             cmd += ["-i", src, "-map", f"0:{vidx}"]
             cmd += ["-map", f"0:{pick['idx']}"] if pick else ["-an"]
             cmd += ["-sn", "-dn", "-map_chapters", "-1", "-vf", vf]
-            if hdr:
-                cmd += ["-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709"]
             cmd += ["-c:v", "h264_nvenc", "-preset", "p5", "-tune", "hq",
                     "-b:v", f"{vkbps}k", "-maxrate", f"{vkbps}k", "-bufsize", f"{vkbps * 2}k",
                     "-profile:v", "high", "-pix_fmt", "yuv420p",
@@ -214,12 +212,12 @@ def transcode_one(item):
             except OSError:
                 pass
         if not ok:
-            log(f"[TC-FAIL] {item['name']} ffmpeg 失败: {r.stderr[-200:]}")
+            log(f"[TC-FAIL] {item['name']} ffmpeg 失败: {r.stderr[-200:] if r else ''}")
             return "fail"
         size = tmp.stat().st_size
         od = T.probe_duration(str(tmp))
         if size > LIMIT:
-            log(f"[RETRY] {item['name']} 输出 {size / 2**30:.2f}GB 超 1.85GB，降低码率重试")
+            log(f"[RETRY] {item['name']} 输出 {size / 2**30:.2f}GB 超 1.85GB，降码率重试")
             vkbps = int(vkbps * 0.93)
             tmp.unlink()
             continue
@@ -230,39 +228,49 @@ def transcode_one(item):
             continue
         os.replace(tmp, final)
         done.write_text(json.dumps({"size": size, "vkbps": vkbps, "dur": od}), encoding="utf-8")
-        log(f"[TC-OK] {item['name']} {size / 2**20:.0f}MB {vkbps}k {w}x{h}→{hdr and 'HDR' or 'SDR'} {time.time()-t0:.0f}s")
+        log(f"[TC-OK] {item['name']} {size / 2**20:.0f}MB {vkbps}k {w}x{h} {time.time()-t0:.0f}s")
         return "ok"
     log(f"[TC-FAIL] {item['name']} 重试耗尽")
     return "fail"
 
 
-def transcode_robin(item, tmp, final, done):
-    # 1080p 视频流直接复制 + CMCT 国语轨转 AAC
-    _, tracks = T.probe_streams(item["audio_src"])
-    pick = next((t for t in tracks if "国语" in (t.get("title") or "") or t["lang"] in ("chi", "zho")), tracks[-1])
-    dur, _, _, _, _ = probe_file(item["src"])
+def process_remux(item, tmp, final, done):
+    # 源已 1080p H.264 且硬字幕：视频流原样拷贝，只把 5.1 音轨转 AAC 128k 立体声并加 faststart
+    src = item["src"]
+    dur, codec, w, h, hdr = T.probe(src)
+    vidx, tracks = T.probe_streams(src)
+    pick = T.pick_audio(tracks)
+    if dur <= 0:
+        log(f"[TC-FAIL] {item['name']} 读不到时长")
+        return "fail"
     cmd = [FF, "-y", "-hide_banner", "-loglevel", "error",
-           "-i", item["src"], "-i", item["audio_src"],
-           "-map", "0:v:0", "-map", f"1:{pick['idx']}",
-           "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-ac", "2",
-           "-sn", "-dn", "-map_chapters", "-1", "-movflags", "+faststart", str(tmp)]
+           "-i", src, "-map", f"0:{vidx}"]
+    cmd += ["-map", f"0:{pick['idx']}"] if pick else ["-an"]
+    cmd += ["-sn", "-dn", "-map_chapters", "-1",
+            "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-ac", "2",
+            "-movflags", "+faststart", str(tmp)]
     t0 = time.time()
     r = subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace", creationflags=CNW)
     if r.returncode != 0 or not tmp.exists():
         log(f"[TC-FAIL] {item['name']} remux 失败: {r.stderr[-200:]}")
         return "fail"
     size = tmp.stat().st_size
+    od = T.probe_duration(str(tmp))
     if size > LIMIT:
         log(f"[TC-FAIL] {item['name']} remux {size / 2**30:.2f}GB 超限")
         tmp.unlink()
         return "fail"
+    if dur and abs(od - dur) > 10:
+        log(f"[TC-FAIL] {item['name']} remux 时长差 {abs(od - dur):.0f}s")
+        tmp.unlink()
+        return "fail"
     os.replace(tmp, final)
-    done.write_text(json.dumps({"size": size, "vkbps": 0, "dur": dur, "kind": "copy"}), encoding="utf-8")
-    log(f"[TC-OK] {item['name']} {size / 2**20:.0f}MB remux-1080p {time.time()-t0:.0f}s")
+    done.write_text(json.dumps({"size": size, "vkbps": 0, "dur": od, "kind": "copy"}), encoding="utf-8")
+    log(f"[TC-OK] {item['name']} {size / 2**20:.0f}MB remux-1080p {w}x{h} {time.time()-t0:.0f}s")
     return "ok"
 
 
-# ────────────────────────── 上传替换 ──────────────────────────
+# ────────────────────────── 上传 ──────────────────────────
 def api_retry(method, path, body=None, tries=40):
     for i in range(tries):
         try:
@@ -337,10 +345,26 @@ def raw_upload(upload_path, file_path, name, max_seconds=3600):
     return code, raw[-300:].decode("utf-8", "replace")
 
 
-_upload_lock = threading.Lock()
+_state_lock = threading.Lock()
 
 
-def replace_asset(item, state, rel_cache):
+def ensure_release(tag, title, body, rel_cache):
+    if tag in rel_cache:
+        return rel_cache[tag]
+    st, rel = api_retry("GET", f"/repos/{RU.OWNER}/{RU.REPO}/releases/tags/{tag}")
+    if st != 200 or not isinstance(rel, dict):
+        st, rel = api_retry("POST", f"/repos/{RU.OWNER}/{RU.REPO}/releases", {
+            "tag_name": tag, "name": title, "body": body,
+            "draft": False, "prerelease": False,
+        })
+        if st >= 300:
+            raise RuntimeError(f"建 Release 失败 {tag}: {st} {rel}")
+        log(f"[REL] 新建 {tag} id={rel.get('id')}")
+    rel_cache[tag] = rel
+    return rel
+
+
+def upload_one(item, title, body, state, rel_cache):
     tag, name = item["tag"], item["name"]
     key = f"{tag}/{name}"
     f = out_path(item)
@@ -349,23 +373,23 @@ def replace_asset(item, state, rel_cache):
     local_size = f.stat().st_size
     if state.get(key, {}).get("size") == local_size:
         return True
-    if tag not in rel_cache:
-        st, rel = api_retry("GET", f"/repos/{RU.OWNER}/{RU.REPO}/releases/tags/{tag}")
-        if st != 200 or not isinstance(rel, dict):
-            raise RuntimeError(f"release {tag} 不存在: {st}")
-        rel_cache[tag] = rel
-    rel = rel_cache[tag]
+    rel = ensure_release(tag, title, body, rel_cache)
+    assets = list_assets(rel["id"])
+    for a in assets:
+        if a.get("state") != "uploaded":
+            log(f"清理未完成资产 {a['name']} state={a.get('state')}")
+            api_retry("DELETE", f"/repos/{RU.OWNER}/{RU.REPO}/releases/assets/{a['id']}")
     assets = list_assets(rel["id"])
     old = [a for a in assets if a["name"] == name]
     if old and any(a.get("size") == local_size and a.get("state") == "uploaded" for a in old):
-        state[key] = {"size": local_size}
-        json.dump(state, open(STATE, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        with _state_lock:
+            state[key] = {"size": local_size}
+            STATE.write_text(json.dumps(state, ensure_ascii=False, indent=1), encoding="utf-8")
+        log(f"[UP-OK] {key} 已存在同大小资产")
         return True
     for a in old:
-        log(f"[DEL] {tag}/{name} 旧资产 {a.get('size',0)/2**20:.0f}MB")
-        st, res = api_retry("DELETE", f"/repos/{RU.OWNER}/{RU.REPO}/releases/assets/{a['id']}")
-        if st >= 300:
-            log(f"  [WARN] 删除 {a['id']} -> {st} {res}")
+        log(f"[DEL] {key} 旧资产 {a.get('size', 0) / 2**20:.0f}MB")
+        api_retry("DELETE", f"/repos/{RU.OWNER}/{RU.REPO}/releases/assets/{a['id']}")
     if old:
         time.sleep(2)
     upload_path = re.sub(r"^https://[^/]+", "", rel["upload_url"].split("{")[0])
@@ -386,17 +410,24 @@ def replace_asset(item, state, rel_cache):
     assets = list_assets(rel["id"])
     hit = [a for a in assets if a["name"] == name and a.get("state") == "uploaded"]
     if hit and hit[0].get("size") == local_size:
-        state[key] = {"size": local_size}
-        json.dump(state, open(STATE, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-        log(f"[UP-OK] {tag}/{name} {local_size/2**20:.0f}MB")
+        with _state_lock:
+            state[key] = {"size": local_size}
+            STATE.write_text(json.dumps(state, ensure_ascii=False, indent=1), encoding="utf-8")
+        log(f"[UP-OK] {tag}/{name} {local_size / 2**20:.0f}MB")
         return True
-    log(f"[UP-FAIL] {name} 校验不通过 hit={[(a.get('size')) for a in hit]}")
+    log(f"[UP-FAIL] {name} 校验不通过 hit={[a.get('size') for a in hit]}")
     return False
 
 
 # ────────────────────────── 主流程 ──────────────────────────
 def run(workers=2, only_upload=False):
-    items = load_plan()
+    plan = load_plan()
+    items, meta_by_tag = [], {}
+    for s in plan["series"]:
+        m = s["meta"]
+        meta_by_tag[m["tag"]] = (m["title"], f"{m['title']}（1080p MP4）")
+        for it in s["items"]:
+            items.append(it)
     state = json.loads(STATE.read_text(encoding="utf-8")) if STATE.exists() else {}
     rel_cache = {}
     all_tc_done = threading.Event()
@@ -411,11 +442,11 @@ def run(workers=2, only_upload=False):
             for it in pending:
                 if not done_path(it).exists() or not out_path(it).exists():
                     continue
-                with _upload_lock:
-                    try:
-                        replace_asset(it, state, rel_cache)
-                    except Exception as e:
-                        log(f"[UP-ERR] {it['name']} {type(e).__name__}: {e}")
+                title, body = meta_by_tag[it["tag"]]
+                try:
+                    upload_one(it, title, body, state, rel_cache)
+                except Exception as e:
+                    log(f"[UP-ERR] {it['name']} {type(e).__name__}: {e}")
                 did = True
                 break   # 重新扫描，保持顺序
             if not did:
@@ -431,9 +462,9 @@ def run(workers=2, only_upload=False):
     up_thread.start()
     if not only_upload:
         todo = [it for it in items if not done_path(it).exists()]
-        log(f"=== 开始转码 {len(todo)}/{len(items)}，workers={workers} ===")
+        log(f"=== 开始处理 {len(todo)}/{len(items)}，workers={workers} ===")
         with ThreadPoolExecutor(max_workers=workers) as ex:
-            futs = {ex.submit(transcode_one, it): it for it in todo}
+            futs = {ex.submit(process_one, it): it for it in todo}
             res = {"ok": 0, "skip": 0, "fail": 0}
             for fut in as_completed(futs):
                 it = futs[fut]
@@ -443,7 +474,7 @@ def run(workers=2, only_upload=False):
                     log(f"[TC-ERR] {it['name']} {type(e).__name__}: {e}")
                     r = "fail"
                 res[r] = res.get(r, 0) + 1
-        log(f"=== 转码结束 ok={res.get('ok')} skip={res.get('skip')} fail={res.get('fail')} ===")
+        log(f"=== 处理结束 ok={res.get('ok')} skip={res.get('skip')} fail={res.get('fail')} ===")
         all_tc_done.set()
     up_thread.join()
     okc = sum(1 for it in items if state.get(f"{it['tag']}/{it['name']}", {}).get("size"))
@@ -454,11 +485,13 @@ if __name__ == "__main__":
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["plan", "run", "upload"])
+    ap.add_argument("cmd", choices=["plan", "prepare", "run", "upload"])
     ap.add_argument("--workers", type=int, default=2)
     a = ap.parse_args()
     if a.cmd == "plan":
         build_plan()
+    elif a.cmd == "prepare":
+        prepare()
     elif a.cmd == "run":
         run(a.workers, False)
     else:
