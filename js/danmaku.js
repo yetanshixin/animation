@@ -85,23 +85,35 @@
     panel.hidden = true;
     box.appendChild(panel);
 
-    // 控制栏按钮
+    // 控制栏：音量 → 弹幕开关-弹幕设置 → 字幕开关-字幕设置 → 倍速 → 画中画 → 全屏
     const tools = box.closest(".player-shell")?.querySelector(".ctrl-tools");
+    let btn = null;
     if (tools) {
-      const btn = document.createElement("button");
-      btn.className = "mini-btn dm-btn";
-      btn.id = "bDm";
-      btn.type = "button";
-      btn.title = "弹幕开关 / 设置";
-      btn.textContent = "弹";
-      tools.insertBefore(btn, tools.firstChild);
-      btn.onclick = (e) => { e.stopPropagation(); togglePanel(); };
-      btn.addEventListener("contextmenu", (e) => { e.preventDefault(); settings.on = !settings.on; saveSet(); syncBtn(); });
+      const wrap = document.createElement("span");
+      wrap.className = "dm-pick";
+      wrap.id = "dmPick";
+      wrap.innerHTML = `<button class="sub-btn dm-toggle" type="button" id="bDm" title="弹幕开关">
+          <span class="dm-ico">弹</span><span class="dm-lab">弹幕</span></button>
+        <button class="sub-btn sub-gear dm-gear" type="button" id="bDmGear" title="弹幕设置">${window.AH?.ICON?.gear || "⚙"}</button>`;
+      // 放到字幕按钮前面（即音量之后）
+      const subPick = tools.querySelector("#subPick");
+      if (subPick && subPick.parentNode === tools) tools.insertBefore(wrap, subPick);
+      else tools.appendChild(wrap);
+      btn = wrap.querySelector("#bDm");
+      const gear = wrap.querySelector("#bDmGear");
+      btn.onclick = (e) => { e.stopPropagation(); settings.on = !settings.on; saveSet(); apply(); syncBtn(); };
+      btn.addEventListener("contextmenu", (e) => { e.preventDefault(); togglePanel(); });
+      gear.onclick = (e) => { e.stopPropagation(); togglePanel(); };
       btn._sync = () => {
         btn.classList.toggle("off", !settings.on);
         btn.setAttribute("aria-pressed", String(settings.on));
+        const lab = btn.querySelector(".dm-lab");
+        if (lab) lab.textContent = settings.on ? "弹幕" : "弹幕关闭";
+        gear.classList.toggle("off", !settings.on);
       };
       layer._btn = btn;
+      layer._gear = gear;
+      layer._wrap = wrap;
     }
 
     let curId = "", curEp = 0;
@@ -329,6 +341,7 @@
         <div class="dm-foot">本集本地弹幕 ${locN} 条 · <button type="button" id="dmExport" class="dm-link">导出我的弹幕</button><span id="dmStatus">${lastStatus}</span></div>`;
 
       panel.querySelector("#dmClose").onclick = (e) => { e.stopPropagation(); togglePanel(false); };
+      // 打开时面板位置与字幕设置面板一致（由 CSS 定位）
       panel.querySelector("#dmOn").onchange = (e) => { settings.on = e.target.checked; saveSet(); apply(); syncBtn(); };
       const bindRange = (id, key, vid, fmt) => {
         const el = panel.querySelector(id), v = panel.querySelector(vid);
@@ -375,8 +388,13 @@
 
     function togglePanel(force) {
       const show = force ?? panel.hidden;
+      if (show) {
+        const sp = document.querySelector("#subPanel");
+        if (sp) sp.hidden = true;
+        lastStatus = "";
+      }
       panel.hidden = !show;
-      if (show) { lastStatus = ""; paintPanel(); }
+      if (show) paintPanel();
     }
 
     video.addEventListener("seeked", () => { clearLayer(); lastT = video.currentTime || 0; });
@@ -384,11 +402,11 @@
     video.addEventListener("loadedmetadata", () => { lastT = 0; });
     document.addEventListener("click", (e) => {
       if (panel.hidden) return;
-      if (!panel.contains(e.target) && e.target.id !== "bDm") togglePanel(false);
+      if (!panel.contains(e.target) && e.target.id !== "bDm" && e.target.id !== "bDmGear") togglePanel(false);
     });
     window.addEventListener("resize", () => { clearLayer(); });
 
-    layer._dm = { load, send, pollEdge, setOn: (v) => { settings.on = !!v; saveSet(); apply(); syncBtn(); } };
+    layer._dm = { load, send, pollEdge, closePanel: () => { panel.hidden = true; }, setOn: (v) => { settings.on = !!v; saveSet(); apply(); syncBtn(); } };
     window.Danmaku = { ...(window.Danmaku || {}), instance: layer._dm };
 
     applyStyle();

@@ -773,18 +773,6 @@
     inp.onchange = () => { const f = inp.files?.[0]; if (f) loadLocalSubFile(f); inp.value = ""; };
     document.body.appendChild(inp);
 
-    // 控制栏「本地字幕」按钮
-    const tools = $(".ctrl-tools");
-    if (tools) {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.id = "bLocalSub";
-      b.className = "mini-btn";
-      b.title = "加载本地字幕（.vtt/.srt，快捷键 L）";
-      b.innerHTML = ICON.sub;
-      b.onclick = (e) => { e.stopPropagation(); inp.click(); };
-      tools.insertBefore(b, $("#speedWrap"));
-    }
     document.addEventListener("keydown", (e) => {
       if (e.key !== "l" && e.key !== "L") return;
       if (["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName)) return;
@@ -858,6 +846,7 @@
     const p = $("#subPanel");
     if (!p) return;
     const show = force ?? p.hidden;
+    if (show && window.Danmaku?.instance?.closePanel) window.Danmaku.instance.closePanel();
     p.hidden = !show;
     if (show) { paintSubPanel(); positionSubPanel(); }
   }
@@ -918,7 +907,10 @@
         <input type="color" id="stColor" value="${s.color}">
         <label style="flex:0 0 auto">描边颜色</label>
         <input type="color" id="stStroke" value="${s.stroke}"></div>
-      <p class="sub-tip">提示：字幕条可以直接拖动调整位置</p>`;
+      <div class="sub-row sub-local"><label>本地字幕</label>
+        <button class="sub-btn sub-local-btn" type="button" id="subLocalPick">${ICON.sub}<span>选择 .vtt/.srt</span></button>
+      </div>
+      <p class="sub-tip">提示：字幕条可以直接拖动调整位置 · 也可把字幕文件拖进视频画面</p>`;
 
     const bind = (id, vid, fn, fmt) => {
       const el = $("#" + id);
@@ -988,6 +980,11 @@
       SubStyle.reset();
       if (state.anime) { state.subOffset = SubOffset.set(state.anime.id, 0); }
       paintSubPanel();
+    };
+    const localPick = $("#subLocalPick");
+    if (localPick) localPick.onclick = (e) => {
+      e.stopPropagation();
+      $("#subFileInput")?.click();
     };
   }
 
@@ -1627,9 +1624,9 @@
 
   /* ── 投屏（Remote Playback API，Chromium 支持；配合 Chrome 内置 Cast） ── */
   function syncCastBtn() {
-    const btn = $("#bCast");
-    if (!btn) return;
     const ok = !!(video.remote && typeof video.remote.prompt === "function");
+    const btn = $("#bCastTop") || $("#bCast");
+    if (!btn) return;
     btn.hidden = !ok;
     if (!ok) return;
     btn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18h2a3 3 0 0 1 3 3"/><path d="M3 14a7 7 0 0 1 7 7"/><path d="M3 10a11 11 0 0 1 11 11"/><rect x="3" y="5" width="18" height="13" rx="2.5"/></svg>`;
@@ -1654,7 +1651,7 @@
 
   /* ── 事件绑定 ─────────────────────────────────────────────────────── */
   function bind() {
-    const castBtn = $("#bCast");
+    const castBtn = $("#bCastTop") || $("#bCast");
     if (castBtn) {
       castBtn.hidden = true;
       castBtn.onclick = (e) => { e.stopPropagation(); toggleCast(); };
