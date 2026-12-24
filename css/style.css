@@ -1184,16 +1184,19 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .ep-cell.is-current .tick { color: #fff; }
 
-/* 播放控件条（自绘，移动端友好） */
+/* 播放控件条（两行：第一行进度条全宽；第二行左播放/时间/音量，右弹幕/字幕/倍速/画中画/全屏） */
 .ctrlbar {
-  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-  margin: 18px 0 0;
+  display: flex; flex-direction: column; gap: 6px;
+  margin: 14px 0 0;
 }
-/* 分组：桌面端用 contents 摊平进同一条 flex 行（不改动原有单行观感） */
-.ctrl-main, .ctrl-tools { display: contents; }
+.seek-row { display: flex; align-items: center; width: 100%; }
+.seek-row .seek { flex: 1 1 auto; width: 100%; }
+.ctrl-row { display: flex; align-items: center; gap: 10px; width: 100%; flex-wrap: wrap; }
+.ctrl-left { display: flex; align-items: center; gap: 10px; flex: 1 1 auto; min-width: 0; }
+.ctrl-tools { display: flex; align-items: center; gap: 8px; flex: none; margin-left: auto; }
 .ctrlbar .time { font-variant-numeric: tabular-nums; color: var(--text-dim); font-size: 13px; white-space: nowrap; }
 .seek {
-  position: relative; flex: 1 1 200px; height: 34px; display: flex; align-items: center;
+  position: relative; flex: 1 1 200px; height: 28px; display: flex; align-items: center;
 }
 .seek input[type=range] { position: relative; z-index: 2; width: 100%; -webkit-appearance: none; appearance: none; background: transparent; margin: 0; }
 .seek input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 99px; background: rgba(255,255,255,.14); }
@@ -1294,14 +1297,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .grid { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; }
   .hero-cta .btn { flex: 1 1 auto; }
 
-  /* 移动端控制栏两行布局：
-     第一行 [播放键][进度条][时间]，第二行放其余按钮 */
-  .ctrlbar { gap: 8px 10px; }
-  .ctrl-main, .ctrl-tools { display: flex; align-items: center; gap: 8px; }
-  .ctrl-main { flex: 1 1 100%; min-width: 0; }
-  .ctrl-tools { flex: 1 1 100%; justify-content: flex-end; }
-  .ctrl-main .seek { flex: 1 1 auto; min-width: 0; }
-  .ctrl-main .time { flex: none; font-size: 12.5px; }
+  /* 移动端控制栏：进度条一行 + 下方左右两组 */
+  .ctrl-row { gap: 8px; flex-wrap: wrap; }
+  .ctrl-left { gap: 8px; flex: 1 1 auto; min-width: 0; }
+  .ctrl-tools { gap: 6px; flex: 1 1 100%; justify-content: flex-end; }
+  .ctrlbar .time { flex: none; font-size: 12.5px; }
 }
 
 /* ══ 弹幕层 & 弹幕面板 ══════════════════════════════════════════════════ */
