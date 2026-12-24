@@ -1254,7 +1254,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
   color: var(--text);
   font-weight: 700; font-size: 12px;
   display: inline-flex; align-items: center; gap: 6px;
+  white-space: nowrap; flex: none;
 }
+.sub-btn > span { white-space: nowrap; line-height: 1.2; }
 .sub-btn svg { width: 17px; height: 17px; display: block; flex: none; }
 .sub-btn:hover { border-color: var(--line-2); }
 .sub-btn.off { color: var(--text-dim); opacity: .6; }
@@ -1294,6 +1296,27 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .ctrl-left { gap: 8px; flex: 1 1 auto; min-width: 0; }
   .ctrl-tools { gap: 6px; flex: 1 1 100%; justify-content: flex-end; }
   .ctrlbar .time { flex: none; font-size: 12.5px; }
+  /* 工具组紧凑排布：文字不换行、按钮不被压缩，320px 宽也能一行放下 */
+  .ctrl-tools { gap: 4px; }
+  .ctrl-tools .sub-btn { padding: 0 7px; gap: 4px; }
+  .ctrl-tools .dm-pick .sub-btn, .ctrl-tools .sub-pick .sub-btn { white-space: nowrap; }
+  .ctrl-tools .dm-gear, .ctrl-tools .sub-gear { padding: 0 6px !important; }
+  .ctrl-tools .speed-pill { padding: 0 9px; font-size: 12px; }
+  .ctrl-tools .mini-btn { width: 36px; height: 36px; }
+  .ctrl-tools .sub-btn { min-height: 36px; height: 36px; }
+  .ctrl-tools .speed-wrap .speed-pill { min-height: 36px; }
+  #subToggle span:last-child { max-width: 6em; overflow: hidden; text-overflow: ellipsis; }
+}
+
+/* 超窄屏（≤380px）：工具组再收紧一档，保证 320px 也能整行放下不溢出 */
+@media (max-width: 380px) {
+  .ctrl-tools { gap: 3px; flex-wrap: wrap; }
+  .ctrl-tools .sub-btn { padding: 0 5px; gap: 3px; font-size: 11.5px; height: 34px; min-height: 34px; }
+  .ctrl-tools .dm-gear, .ctrl-tools .sub-gear { padding: 0 5px !important; width: 30px; flex: none; }
+  .ctrl-tools .sub-btn svg, .ctrl-tools .dm-eye { width: 15px; height: 15px; }
+  .ctrl-tools .speed-pill { padding: 0 7px; font-size: 11.5px; min-height: 34px; height: 34px; }
+  .ctrl-tools .mini-btn { width: 34px; height: 34px; }
+  #subToggle span:last-child { max-width: 4.5em; }
 }
 
 /* ══ 弹幕层 & 弹幕面板 ══════════════════════════════════════════════════ */
@@ -1399,7 +1422,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   border-radius: 6px; background: transparent; cursor: pointer; }
 
 /* ── 弹幕按钮组（开关 + 齿轮，和字幕按钮统一样式） ───────────────── */
-.dm-pick, .sub-pick { display: inline-flex; align-items: center; gap: 0; }
+.dm-pick, .sub-pick { display: inline-flex; align-items: center; gap: 0; flex: none; }
 .dm-pick .sub-btn, .sub-pick .sub-btn { border-radius: 12px; }
 .dm-pick .dm-toggle, .sub-pick #subToggle { border-top-right-radius: 0; border-bottom-right-radius: 0; }
 .dm-pick .dm-gear, .sub-pick .sub-gear {
