@@ -110,8 +110,8 @@
       wrap.className = "dm-pick";
       wrap.id = "dmPick";
       wrap.innerHTML = `<button class="sub-btn dm-toggle" type="button" id="bDm" title="弹幕开关">
-          <span class="dm-ico">弹</span><span class="dm-lab">弹幕</span></button>
-        <button class="sub-btn sub-gear dm-gear" type="button" id="bDmGear" title="弹幕设置">${window.AH?.ICON?.gear || "⚙"}</button>`;
+          <span class="dm-ico">弹</span><span class="dm-lab">开启</span></button>
+        <button class="sub-btn sub-gear dm-gear" type="button" id="bDmGear" title="弹幕设置">${(typeof AH !== "undefined" && AH.ICON && AH.ICON.gear) || "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"3.2\"/><path d=\"M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 8.9 19.3a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.7 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09A1.7 1.7 0 0 0 15.1 4.7a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9v.09A1.7 1.7 0 0 0 20.96 10H21a2 2 0 1 1 0 4h-.09A1.7 1.7 0 0 0 19.4 15z\"/></svg>"}</button>`;
       // 放到字幕按钮前面（即音量之后）
       const subPick = tools.querySelector("#subPick");
       if (subPick && subPick.parentNode === tools) tools.insertBefore(wrap, subPick);
@@ -125,7 +125,7 @@
         btn.classList.toggle("off", !settings.on);
         btn.setAttribute("aria-pressed", String(settings.on));
         const lab = btn.querySelector(".dm-lab");
-        if (lab) lab.textContent = settings.on ? "弹幕" : "弹幕关闭";
+        if (lab) lab.textContent = settings.on ? "开启" : "关闭";
         gear.classList.toggle("off", !settings.on);
       };
       layer._btn = btn;

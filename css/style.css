@@ -1407,18 +1407,19 @@ button { font: inherit; color: inherit; cursor: pointer; }
   border-radius: 6px; background: transparent; cursor: pointer; }
 
 /* ── 弹幕按钮组（开关 + 齿轮，和字幕按钮统一样式） ───────────────── */
-.dm-pick { display: inline-flex; align-items: center; gap: 0; }
-.dm-pick .sub-btn { border-radius: 12px; }
-.dm-pick .dm-toggle { border-top-right-radius: 0; border-bottom-right-radius: 0; }
-.dm-pick .dm-gear {
+.dm-pick, .sub-pick { display: inline-flex; align-items: center; gap: 0; }
+.dm-pick .sub-btn, .sub-pick .sub-btn { border-radius: 12px; }
+.dm-pick .dm-toggle, .sub-pick #subToggle { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.dm-pick .dm-gear, .sub-pick .sub-gear {
   padding: 0 8px !important;
   border-left: 0;
   border-top-left-radius: 0; border-bottom-left-radius: 0;
 }
+.dm-pick .dm-eye, .sub-pick .sub-gear svg { width: 17px; height: 17px; display: block; flex: none; }
 .dm-pick .dm-ico { display: inline-flex; align-items: center; font-weight: 800; font-size: 12px; }
 .dm-pick .dm-lab { display: inline; }
-.dm-pick .dm-gear.off { color: var(--text-dim); opacity: .6; }
-.dm-pick .sub-btn.off { color: var(--text-dim); opacity: .6; }
+.dm-pick .dm-gear.off, .sub-pick .sub-gear.off { color: var(--text-dim); opacity: .6; }
+.dm-pick .sub-btn.off, .sub-pick .sub-btn.off { color: var(--text-dim); opacity: .6; }
 .dm-btn { display: none; }
 /* 字幕设置面板里的本地字幕按钮（与其它行同宽） */
 .sub-local .sub-local-btn { width: 100%; justify-content: center; }
