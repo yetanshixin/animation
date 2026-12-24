@@ -698,6 +698,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .player-shell.controls-hidden .vol-pop,
 .player-shell.controls-hidden .speed-pop,
 .player-shell.controls-hidden .sub-panel,
+.player-shell.controls-hidden .dm-panel,
 .player-shell.controls-hidden .src-picker,
 .player-shell.controls-hidden .src-badge,
 .player-shell.controls-hidden .osd {
@@ -1340,7 +1341,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .player-shell:-webkit-full-screen .dm-panel { bottom: 96px; }
 .dm-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 .dm-close { background: none; border: 0; color: var(--text-dim); font-size: 20px; line-height: 1; cursor: pointer; }
-.dm-switch { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; cursor: pointer; }
 .dm-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .dm-row > span { width: 56px; flex: none; color: var(--text-dim); font-size: 12px; }
 .dm-row input[type=range] { flex: 1; min-width: 0; }
@@ -1439,3 +1439,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
   color: var(--err, #fb7185); font-size: 11px; padding: 0 6px; cursor: pointer; }
 .dm-del:hover { border-color: var(--err, #fb7185); }
 .dm-del:disabled { opacity: .5; }
+.comments-manage { margin-left: auto; font-size: 12px; color: var(--text-dim); text-decoration: none;
+  padding: 4px 10px; border: 1px solid var(--line, #2a2a3c); border-radius: 99px; white-space: nowrap; }
+.comments-manage:hover { color: var(--text); border-color: var(--line-2, #444); }

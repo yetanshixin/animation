@@ -344,7 +344,6 @@
       panel.innerHTML = `
         <div class="dm-head"><b>弹幕设置</b>
           <button type="button" class="dm-close" id="dmClose">×</button></div>
-        <label class="dm-switch"><input type="checkbox" id="dmOn" ${settings.on ? "checked" : ""}> 显示弹幕</label>
         <div class="dm-row"><span>不透明度</span><input type="range" id="dmOp" min="20" max="100" value="${settings.opacity}"><i id="dmOpV">${settings.opacity}</i></div>
         <div class="dm-row"><span>字号</span><input type="range" id="dmFs" min="14" max="44" value="${settings.fontSize}"><i id="dmFsV">${settings.fontSize}</i></div>
         <div class="dm-row"><span>速度</span><input type="range" id="dmSp" min="0.5" max="2" step="0.1" value="${settings.speed}"><i id="dmSpV">${settings.speed}x</i></div>
@@ -360,7 +359,6 @@
 
       panel.querySelector("#dmClose").onclick = (e) => { e.stopPropagation(); togglePanel(false); };
       // 打开时面板位置与字幕设置面板一致（由 CSS 定位）
-      panel.querySelector("#dmOn").onchange = (e) => { settings.on = e.target.checked; saveSet(); apply(); syncBtn(); };
       const bindRange = (id, key, vid, fmt) => {
         const el = panel.querySelector(id), v = panel.querySelector(vid);
         el.oninput = () => { settings[key] = Number(el.value); v.textContent = fmt(el.value); saveSet(); apply(); };

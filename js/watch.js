@@ -1277,10 +1277,11 @@
     clearTimeout(osdTimer);
   }
 
-  /** 字幕设置面板开着时不隐藏控件 */
+  /** 字幕设置面板或弹幕面板开着时不隐藏控件 */
   function subPanelOpen() {
     const p = $("#subPanel");
-    return p && !p.hidden;
+    const dm = $("#dmPanel");
+    return (p && !p.hidden) || (dm && !dm.hidden);
   }
 
   /** 换源列表（含测速）开着时不隐藏控件，避免测速没出结果就消失了 */
@@ -1371,7 +1372,7 @@
       }
       const t = e.touches[0];
       // 控件条/浮层/选择器/字幕条上的触摸不触发手势
-      if (e.target.closest("#srcPicker, .ctrlbar, .overlay, .sub-panel, .sub-line")) return;
+      if (e.target.closest("#srcPicker, .ctrlbar, .overlay, .sub-panel, .dm-panel, .sub-line")) return;
       g = {
         mode: null, x0: t.clientX, y0: t.clientY,
         w: window.innerWidth, h: window.innerHeight,
@@ -1832,8 +1833,10 @@
     $(".video-box").addEventListener("click", (e) => {
       if (e.target.closest(".overlay")) return;
       if (e.target.closest(".sub-panel")) return;      // 面板内点击不暂停
+      if (e.target.closest(".dm-panel")) return;       // 弹幕面板内点击不暂停
       if (e.target.closest(".sub-line")) return;       // 字幕条点击不暂停
       toggleSubPanel(false);                            // 点别处收起面板
+      window.Danmaku?.instance?.closePanel?.();         // 弹幕面板同理
       if (isMobile()) return;                           // 移动端点击画面不暂停
       togglePlay();
     });

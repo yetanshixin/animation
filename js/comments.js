@@ -28,6 +28,18 @@
     s.hidden = false;
     // Giscus 只认脚本加载时的 data-term，换集时重新插入脚本
     h.innerHTML = "";
+    // 评论区右上角「在 GitHub 管理评论」（登录后可在 GitHub 删除自己的评论）
+    let manage = s.querySelector(".comments-manage");
+    if (!manage) {
+      manage = document.createElement("a");
+      manage.className = "comments-manage";
+      manage.target = "_blank";
+      manage.rel = "noopener";
+      manage.textContent = "在 GitHub 管理评论 ↗";
+      (s.querySelector(".section-head") || s).appendChild(manage);
+    }
+    manage.href = discussionUrl(term);
+    lastMetaUrl = "";
     const sc = document.createElement("script");
     sc.src = "https://giscus.app/client.js";
     sc.async = true;
@@ -40,7 +52,7 @@
     sc.setAttribute("data-term", term);
     sc.setAttribute("data-strict", "1");
     sc.setAttribute("data-reactions-enabled", "1");
-    sc.setAttribute("data-emit-metadata", "0");
+    sc.setAttribute("data-emit-metadata", "1");
     sc.setAttribute("data-input-position", "top");
     sc.setAttribute("data-theme", "transparent_dark");
     sc.setAttribute("data-lang", c.lang || "zh-CN");
@@ -62,6 +74,12 @@
 
   // giscus 通过 postMessage 回报状态；首次在某集发评论时它内部会先 404 再自动建 Discussion，
   // 期间的 “Discussion not found” 属于瞬时状态，不能直接当失败显示。仅在持续无响应时给诊断。
+  function discussionUrl(term) {
+    const c = cfg();
+    const repo = c?.repo || "yetanshixin/animation";
+    return `https://github.com/${repo}/discussions?discussions_q=${encodeURIComponent(term)}`;
+  }
+  let lastMetaUrl = "";
   let errCount = 0, lastErr = "";
   let errTimer = 0;
   function showCommentError(msg) {
@@ -91,6 +109,16 @@
     const d = e.data;
     if (!d || typeof d !== "object") return;
     if (Array.isArray(d.giscus) || d.giscus?.resizeHeight != null) { clearCommentError(); errCount = 0; return; }
+    // metadata：giscus 发送讨论信息（discussionId / title 等），用于「管理评论」直达当前 Discussion
+    const g = d.giscus || {};
+    if (g.discussion && (g.discussion.url || g.discussion.number)) {
+      const a = section()?.querySelector(".comments-manage");
+      if (a) {
+        a.href = g.discussion.url || `${a.href.split("?")[0]}/${g.discussion.number}`;
+        a.textContent = "在 GitHub 管理/删除评论 ↗";
+      }
+      return;
+    }
     const err = d.giscus?.error || d.error;
     if (!err) return;
     lastErr = String(err);
