@@ -6,7 +6,7 @@
  *   · 监听 ah:episode 事件同步当前集与按钮
  * ==========================================================================*/
 (() => {
-  const { $, esc, findAnime, allAnimes } = AH;
+  const { $, esc, findAnime, allAnimes, Subs } = AH;
   const CNW = 0;
 
   let anime = null;
@@ -34,6 +34,77 @@
     const item = a.episodes.find((e) => e.ep === curEp);
     const list = (item?.sources?.length ? item.sources : [item?.url]).filter(Boolean);
     return list.filter((u) => !/^https?:\/\/(www\.)?github\.com\//i.test(u));
+  }
+
+  /* ── 字幕下载：把本集自带的 .vtt 一起存到视频旁边 ── */
+  function safeName(s) {
+    return String(s).replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim();
+  }
+  /** 取某集字幕列表（等字幕清单加载完）；没字幕返回 [] */
+  async function subsFor(a, curEp) {
+    try {
+      await Subs.load();
+      return Subs.listFor(a.id, curEp);
+    } catch { return []; }
+  }
+  /** 字幕文件名：单个用「视频名.vtt」，多个带语言后缀 */
+  function subNameFor(videoName, sub, multi) {
+    const base = videoName.replace(/\.[a-z0-9]+$/i, "");
+    return multi ? `${base}.${safeName(sub.label || "sub")}.vtt` : `${base}.vtt`;
+  }
+  async function fetchSubText(src) {
+    const r = await fetch(src, { cache: "no-store" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return await r.text();
+  }
+  /** 单集：字幕另存（有保存选择器就弹窗让用户选位置，取消则跳过） */
+  async function saveSubsSingle(a, curEp, videoName, signal) {
+    const list = await subsFor(a, curEp);
+    if (!list.length) return { n: 0 };
+    const multi = list.length > 1;
+    let n = 0;
+    for (const sub of list) {
+      if (signal?.aborted) break;
+      try {
+        const text = await fetchSubText(sub.src);
+        const name = subNameFor(videoName, sub, multi);
+        if (window.showSaveFilePicker) {
+          let h;
+          try { h = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: "WebVTT 字幕", accept: { "text/vtt": [".vtt"] } }] }); }
+          catch (e) { if (e && e.name === "AbortError") continue; throw e; }
+          const w = await h.createWritable();
+          await w.write(text);
+          await w.close();
+        } else {
+          const url = URL.createObjectURL(new Blob([text], { type: "text/vtt;charset=utf-8" }));
+          const el = document.createElement("a");
+          el.href = url; el.download = name;
+          document.body.appendChild(el); el.click(); el.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 60000);
+        }
+        n += 1;
+      } catch {}
+    }
+    return { n };
+  }
+  /** 整部：字幕写进所选目录 */
+  async function saveSubsToDir(a, curEp, videoName, dirHandle, signal) {
+    const list = await subsFor(a, curEp);
+    if (!list.length) return 0;
+    const multi = list.length > 1;
+    let n = 0;
+    for (const sub of list) {
+      if (signal?.aborted) break;
+      try {
+        const text = await fetchSubText(sub.src);
+        const fh = await dirHandle.getFileHandle(subNameFor(videoName, sub, multi), { create: true });
+        const w = await fh.createWritable();
+        await w.write(text);
+        await w.close();
+        n += 1;
+      } catch {}
+    }
+    return n;
   }
 
   /* ── 进度面板 ── */
@@ -178,12 +249,18 @@
                   : `${fmtSize(got)} · ${fmtSize(spd)}/s`);
         });
         showPanel("已完成", name, 100, `${fmtSize(r.bytes)}，已保存到所选位置`);
+        // 视频下完后顺手把字幕也存一份（同一目录，用户取消保存则跳过）
+        showPanel("下载字幕", name, 100, "正在保存字幕…");
+        const sr = await saveSubsSingle(a, n, name, signal);
+        showPanel("已完成", name, 100,
+          `${fmtSize(r.bytes)}，已保存到所选位置` + (sr.n ? `（含 ${sr.n} 个字幕）` : ""));
       } else {
         const r = await fetchToBlob(sources, name, signal, (got, total) => {
           const pct = total ? (got / total) * 100 : 0;
           showPanel("下载中", name, pct, total ? `${fmtSize(got)} / ${fmtSize(total)}` : fmtSize(got));
         });
-        showPanel("已完成", name, 100, `${fmtSize(r.bytes)}`);
+        const sr = await saveSubsSingle(a, n, name, signal);
+        showPanel("已完成", name, 100, `${fmtSize(r.bytes)}` + (sr.n ? `（含 ${sr.n} 个字幕）` : ""));
       }
     } catch (e) {
       if (signal.aborted) showPanel("已取消", name, 0, "下载已取消");
@@ -214,7 +291,7 @@
           throw e;
         }
         const CONC = 2;                    // 整部下载并发数
-        let cursor = 0, done = 0, failed = 0, totalBytes = 0;
+        let cursor = 0, done = 0, failed = 0, totalBytes = 0, subCount = 0;
         const progress = new Map();       // ep → 0..1 当前集进度
         const refresh = () => {
           let sum = 0;
@@ -244,6 +321,8 @@
                 refresh();
               });
               totalBytes += r.bytes;
+              // 视频写完顺手把这一集的字幕也写进同一目录
+              subCount += await saveSubsToDir(a, item.ep, name, dir, signal);
               progress.set(item.ep, 1);
               done += 1;
               refresh();
@@ -258,10 +337,11 @@
         };
         await Promise.all(Array.from({ length: CONC }, () => worker()));
         if (signal.aborted) showPanel("已取消", "", (done / a.total) * 100, `已下载 ${done} 集`);
-        else showPanel("整部下载完成", `共 ${done} 集${failed ? `（失败 ${failed} 集）` : ""}`, 100, `合计 ${fmtSize(totalBytes)}`);
+        else showPanel("整部下载完成", `共 ${done} 集${failed ? `（失败 ${failed} 集）` : ""}`, 100,
+          `合计 ${fmtSize(totalBytes)}` + (subCount ? ` · 含 ${subCount} 个字幕` : ""));
       } else {
         // 不支持目录选择：逐集触发浏览器下载（每次会弹保存/下载提示）
-        let done = 0;
+        let done = 0, subCount = 0;
         for (const item of a.episodes) {
           if (signal.aborted) break;
           const name = names.epName(item.ep);
@@ -272,9 +352,10 @@
             const pct = ((done + (total ? got / total : 0)) / a.total) * 100;
             showPanel(`下载整部（${done + 1}/${a.total}）`, name, pct, total ? `${fmtSize(got)} / ${fmtSize(total)}` : fmtSize(got));
           });
+          subCount += (await saveSubsSingle(a, item.ep, name, signal)).n;
           done += 1;
         }
-        showPanel("整部下载完成", `共 ${done} 集`, 100, "");
+        showPanel("整部下载完成", `共 ${done} 集`, 100, subCount ? `含 ${subCount} 个字幕` : "");
       }
     } catch (e) {
       if (signal.aborted) showPanel("已取消", "", 0, "下载已取消");

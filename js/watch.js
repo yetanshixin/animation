@@ -638,7 +638,8 @@
       }
       // 去掉 VTT 里的 <i>/<b> 标签，保留纯文本（自绘层不做富文本）
       text = text.replace(/<[^>]+>/g, "").trim();
-      if (text) {
+      // 画中画期间字幕交给浏览器原生渲染（track 切到 showing），自绘层隐藏避免重影
+      if (text && !pipOn) {
         if (line.textContent !== text) line.textContent = text;
         layer.hidden = false;
       } else {
@@ -717,9 +718,17 @@
       localSub.url = URL.createObjectURL(new Blob([txt], { type: "text/vtt" }));
       // 清掉网页自带的字幕轨，让自绘层只显示本地字幕
       video.querySelectorAll("track").forEach((tr) => tr.remove());
+      // 同时挂一条 track：画中画时切到 showing 让浏览器原生渲染字幕
+      const tr = document.createElement("track");
+      tr.kind = "subtitles";
+      tr.label = "本地";
+      tr.srclang = "zh";
+      tr.src = localSub.url;
+      video.appendChild(tr);
       state.subList = [{ src: localSub.url, label: "本地：" + name.slice(0, 22), lang: "zh" }];
       state.subOn = true;
       state.subIndex = 0;
+      applyTrackMode();
       paintSubPicker(state.subList);
       startLocalSubRender();
       showOsd(`${ICON.sub}<span>已加载本地字幕：${esc(name)}</span>`, 1600);
@@ -740,7 +749,7 @@
       const now = video.currentTime - off;
       const hit = localSub.cues.filter((c) => c.start <= now && now < c.end);
       const text = hit.map((c) => c.text).join("\n");
-      if (text) { line.textContent = text; layer.hidden = !state.subOn; }
+      if (text && !pipOn) { line.textContent = text; layer.hidden = !state.subOn; }
       else layer.hidden = true;
       localSubRaf = requestAnimationFrame(tick);
     };
@@ -784,13 +793,16 @@
   /* ── 字幕轨切换 ───────────────────────────────────────────────────── */
   const SUB_LANG_KEY = "animehub:sublang:v1";
 
-  /** 只把选中的那条 track 设为 hidden（自绘），其余 disabled */
+  /** 画中画中：track 用 showing 让浏览器原生渲染字幕到小窗，自绘层隐藏 */
+  let pipOn = false;
+
+  /** 只把选中的那条 track 设为 hidden（自绘），其余 disabled；画中画时改为 showing */
   function applyTrackMode() {
     const tracks = video.textTracks;
     for (let i = 0; i < tracks.length; i++) {
-      tracks[i].mode = (state.subOn && i === state.subIndex) ? "hidden" : "disabled";
+      tracks[i].mode = (state.subOn && i === state.subIndex) ? (pipOn ? "showing" : "hidden") : "disabled";
     }
-    if (!state.subOn) {
+    if (!state.subOn || pipOn) {
       const layer = $("#subLayer");
       if (layer) layer.hidden = true;
     }
@@ -1630,6 +1642,9 @@
       pipBtn.onclick = (e) => { e.stopPropagation(); togglePip(); };
       video.addEventListener("enterpictureinpicture", syncPipBtn);
       video.addEventListener("leavepictureinpicture", syncPipBtn);
+      // 画中画：字幕轨切到 showing（浏览器原生渲染进小窗），退出后恢复自绘
+      video.addEventListener("enterpictureinpicture", () => { pipOn = true; applyTrackMode(); });
+      video.addEventListener("leavepictureinpicture", () => { pipOn = false; applyTrackMode(); });
     }
     $("#bPlay").onclick = togglePlay;
     $("#bFull").onclick = toggleFull;
