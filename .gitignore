@@ -59,3 +59,7 @@ _shot_*.jpg
 
 # 例外：worker 代理源码必须跟踪；避免 *.js 通配误伤
 !worker/pages-deploy/_worker.js
+_*.ass
+_*.srt
+_*.mkv
+_*.md
