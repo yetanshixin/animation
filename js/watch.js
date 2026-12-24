@@ -815,24 +815,26 @@
     const box = $("#subPick");
     if (!box) return;
     box.innerHTML = "";
-    if (!list.length) { box.hidden = true; return; }
+    // 即使资源没自带字幕，也始终显示开关与设置按钮（用于加载本地字幕）
     box.hidden = false;
 
     const cur = list[state.subIndex] || list[0];
+    const hasSubs = list.length > 0;
     box.innerHTML = `<button class="sub-btn" type="button" id="subToggle" title="字幕开关">
-        ${ICON.sub}<span>${esc(cur.label)}</span></button>
+        ${ICON.sub}<span>${hasSubs ? esc(cur.label) : "字幕"}</span></button>
       <button class="sub-btn sub-gear" type="button" id="subGear" title="字幕设置">${ICON.gear}</button>`;
 
     const syncToggle = () => {
-      $("#subToggle").classList.toggle("off", !state.subOn);
-      $("#subToggle span").textContent = state.subOn
-        ? (list[state.subIndex] || list[0]).label
-        : "字幕关闭";
+      $("#subToggle").classList.toggle("off", !state.subOn || !list.length);
+      $("#subToggle span").textContent = hasSubs
+        ? (state.subOn ? (list[state.subIndex] || list[0]).label : "字幕关闭")
+        : "无字幕";
     };
     syncToggle();
 
     $("#subToggle").onclick = (e) => {
       e.stopPropagation();
+      if (!list.length) { toggleSubPanel(true); return; }   // 没字幕：点开关直接打开设置面板加载本地字幕
       state.subOn = !state.subOn;
       applyTrackMode();
       syncToggle();
