@@ -458,10 +458,6 @@
       }
       // 本地可见项移除
       items = items.filter((x) => !(it.id ? x.id === it.id : itemKey(x) === key));
-      if (sharedOk) {
-        const restEdge = items.filter((x) => !(x.id === it.id));
-        items = restEdge;
-      }
       const before = edgeSeen.n;
       if (sharedOk && edgeSeen.id === curId && edgeSeen.ep === curEp) edgeSeen.n = Math.max(0, before - 1);
       paintPanel();
