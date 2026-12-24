@@ -216,3 +216,27 @@ upload.js               批量上传脚本（可选）
 | 代理额度 | Cloudflare 免费版 Workers/Pages Functions 每天 10 万请求，个人站够用 |
 | 国内速度 | GitHub Pages / Releases 国内偏慢，首帧等待较久 |
 | 搜索 | 前端本地过滤，几百部也很快 |
+
+---
+
+## 二、站点功能一览（播放页 / 首页）
+
+| 功能 | 说明 | 相关文件 |
+|---|---|---|
+| 首页排序 | 评分 / 上映时间 / 总时长 + 正倒序 | `js/app.js` `js/common.js` |
+| Hero 轮播 | 多季只推第一季，左右滑动切换 | `js/app.js` |
+| 搜索 | 片名 / 罗马音 / 拼音全拼 / 首字母 / 制作公司 / 类型 | `data/search-index.js` |
+| 系列聚合 | 多季作品显示「系列作品」区 + 上一季/下一季切换 | 数据里的 `series` 字段 |
+| 弹幕 | 自绘弹幕层：滚动/顶部/底部、透明度/字号/速度/屏蔽词、本地发送、静态数据、可选共享接口 | `js/danmaku.js` `assets/danmaku/` |
+| 评论 | Giscus（GitHub Discussions，每集独立讨论串，懒加载） | `data/site.js` `js/comments.js` |
+| 下载 | 单集/剧场版 + 整部 TV（File System Access 流式写盘，回退 blob） | `js/download.js` |
+| 本地字幕 | 拖入或 `L` 键选择 .vtt/.srt | `js/watch.js` |
+| 播放偏好 | 记住倍速 / 音量 / 静音 | `js/watch.js` |
+| 分享 | `?t=秒` 直达、「分享当前时间」、动态 og:title/og:image | `js/watch.js` |
+| 画中画 | 控制栏画中画按钮 | `js/watch.js` |
+| 数据校验 | `python tools/validate_data.py`，push 时 GitHub Actions 自动跑 | `tools/` `.github/workflows/` |
+
+### 弹幕 / 评论配置（data/site.js）
+
+- `comments`：Giscus 配置（需仓库安装 giscus App）
+- `danmaku.provider`：`static` 只读静态+本地，或 `edge` 接 `<endpoint>/<id>/<ep>` 共享弹幕（Netlify Edge Function `/dm/` 已部署）

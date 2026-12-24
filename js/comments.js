@@ -70,6 +70,8 @@
   function observe() {
     const s = section();
     if (!s) return;
+    // hidden 元素不会被 IntersectionObserver 命中：配置有效时先显示占位容器再观察
+    if (cfg()) s.hidden = false;
     if (!("IntersectionObserver" in window)) {
       visible = true;
       onEpisode(pendingDetail);

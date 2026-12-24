@@ -71,15 +71,17 @@
     : n >= 1 << 20 ? (n / (1 << 20)).toFixed(1) + " MB"
     : n >= 1 << 10 ? (n / (1 << 10)).toFixed(0) + " KB" : n + " B");
 
-  /** 流式拉一个源写到 writable（FileSystemWritableFileStream）*/
-  async function fetchToWritable(sources, writable, signal, onBytes) {
+  /** 流式拉一个源写到 writable。makeWritable 每个源都新建一次，保证失败换源可重试 */
+  async function fetchToWritable(sources, makeWritable, signal, onBytes) {
     let lastErr = null;
     for (const url of sources) {
+      let writable = null;
       try {
         const r = await fetch(url, { signal, cache: "no-store" });
         if (!r.ok) { lastErr = new Error("HTTP " + r.status); continue; }
         const total = Number(r.headers.get("Content-Length")) || 0;
         if (!r.body) throw new Error("no body");
+        writable = await makeWritable();
         const reader = r.body.getReader();
         let got = 0;
         for (;;) {
@@ -94,7 +96,7 @@
       } catch (e) {
         if (signal.aborted) { lastErr = e; break; }
         lastErr = e;
-        try { await writable.abort(); } catch {}
+        try { if (writable) await writable.abort(); } catch {}
       }
     }
     throw lastErr || new Error("没有可用的下载源");
@@ -167,8 +169,7 @@
           if (e && e.name === "AbortError") { running = false; return; }
           throw e;
         }
-        const w = await handle.createWritable();
-        const r = await fetchToWritable(sources, w, signal, (got, total) => {
+        const r = await fetchToWritable(sources, () => handle.createWritable(), signal, (got, total) => {
           const now = performance.now();
           const pct = total ? (got / total) * 100 : 0;
           const spd = got / Math.max(0.2, (now - lastAt) / 1000);
@@ -221,9 +222,10 @@
           if (!sources.length) continue;
           showPanel(`下载整部（${done + 1}/${a.total}）`, name, (done / a.total) * 100, "开始下载…");
           try {
-            const fh = await dir.getFileHandle(name, { create: true });
-            const w = await fh.createWritable();
-            const r = await fetchToWritable(sources, w, signal, (got, total) => {
+            const r = await fetchToWritable(sources, async () => {
+              const fh = await dir.getFileHandle(name, { create: true });
+              return fh.createWritable();
+            }, signal, (got, total) => {
               const filePct = total ? got / total : 0;
               const pct = ((done + filePct) / a.total) * 100;
               showPanel(`下载整部（${done + 1}/${a.total}）`, name, pct,
