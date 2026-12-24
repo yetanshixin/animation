@@ -9,6 +9,7 @@
  *   监听 window 事件 "ah:episode" { detail: { id, ep } } 自动换集
  * ==========================================================================*/
 (() => {
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const CFG = () => window.SITE_CONFIG?.danmaku || {};
   const SET_KEY = "animehub:dm:settings:v1";
   const LOCAL_PREFIX = "animehub:danmaku:v1:";
@@ -29,6 +30,19 @@
   let settings = readSet();
   const saveSet = () => { try { localStorage.setItem(SET_KEY, JSON.stringify(settings)); } catch {} };
 
+  const TOKEN_KEY = "animehub:dm:token:v1";
+  function getToken() {
+    let tk = "";
+    try { tk = localStorage.getItem(TOKEN_KEY) || ""; } catch {}
+    if (!tk) {
+      tk = (crypto.randomUUID ? crypto.randomUUID() : (Date.now().toString(36) + Math.random().toString(36).slice(2)))
+        .replace(/-/g, "").slice(0, 24);
+      try { localStorage.setItem(TOKEN_KEY, tk); } catch {}
+    }
+    return tk;
+  }
+  const uid = () => (crypto.randomUUID ? crypto.randomUUID() : (Date.now().toString(36) + Math.random().toString(36).slice(2))).replace(/-/g, "").slice(0, 16);
+
   const localKey = (id, ep) => `${LOCAL_PREFIX}${id}:${ep}`;
   const readLocal = (id, ep) => {
     try { return JSON.parse(localStorage.getItem(localKey(id, ep))) || []; } catch { return []; }
@@ -47,7 +61,10 @@
         if (isFinite(t) && x[1]) out.push({ t, text: String(x[1]), mode: 0, color: "#fff" });
       } else if (x && x.text) {
         const t = Number(x.t ?? x.time);
-        if (isFinite(t)) out.push({ t, text: String(x.text), mode: Number(x.mode) || 0, color: x.color || "#fff" });
+        if (isFinite(t)) out.push({
+          t, text: String(x.text), mode: Number(x.mode) || 0, color: x.color || "#fff",
+          ...(x.id ? { id: String(x.id) } : {}), ...(x.token ? { token: String(x.token) } : {}),
+        });
       }
     }
     return out;
@@ -291,7 +308,7 @@
 
     async function send(text, mode = 0, color = "#fff") {
       const t = Math.round((video.currentTime || 0) * 10) / 10;
-      const it = { t, text, mode, color };
+      const it = { t, text, mode, color, id: uid(), token: getToken() };
       if (!curId) return { shared: false };
       // 先存本地：即使共享接口失败，自己也能看到
       const loc = readLocal(curId, curEp);
@@ -313,9 +330,9 @@
           const rest = readLocal(curId, curEp).filter((x) => itemKey(x) !== itemKey(it));
           writeLocal(curId, curEp, rest);
           items = mergeItems(items);
-          return { shared: true };
+          return { shared: true, id: it.id };
         } catch (e) {
-          return { shared: false, error: String(e.message || e) };
+          return { shared: false, error: String(e.message || e), id: it.id };
         }
       }
       return { shared: false, local: true };
@@ -338,6 +355,7 @@
           <input type="color" id="dmColor" value="#ffffff" title="弹幕颜色">
           <button type="button" id="dmSend">发送</button>
         </div>
+        <div class="dm-mine" id="dmMine"></div>
         <div class="dm-foot">本集本地弹幕 ${locN} 条 · <button type="button" id="dmExport" class="dm-link">导出我的弹幕</button><span id="dmStatus">${lastStatus}</span></div>`;
 
       panel.querySelector("#dmClose").onclick = (e) => { e.stopPropagation(); togglePanel(false); };
@@ -375,6 +393,37 @@
           f.firstChild.textContent = `本集本地弹幕 ${n} 条 · `;
         }
       };
+      // 我的弹幕（本地 + 共享里自己发的）可删除
+      const paintMine = () => {
+        const box = panel.querySelector("#dmMine");
+        if (!box || !curId) return;
+        const tk = getToken();
+        const mine = items.filter((x) => x.token === tk || readLocal(curId, curEp).some((l) => itemKey(l) === itemKey(x)));
+        if (!mine.length) { box.innerHTML = `<div class="dm-mine-head">我的弹幕（0）</div>`; return; }
+        box.innerHTML = `<div class="dm-mine-head">我的弹幕（${mine.length}）</div>` +
+          mine.slice(0, 30).map((x, i) => `
+            <div class="dm-mine-row" data-mi="${i}">
+              <span class="dm-mine-t">${Math.floor(x.t / 60)}:${String(Math.floor(x.t % 60)).padStart(2, "0")}</span>
+              <span class="dm-mine-x">${esc(x.text)}</span>
+              <button type="button" class="dm-del" data-del="${i}" title="删除">删除</button>
+            </div>`).join("");
+        box._mine = mine;
+        box.querySelectorAll("[data-del]").forEach((b) => {
+          b.onclick = async (e) => {
+            e.stopPropagation();
+            const it = box._mine[Number(b.dataset.del)];
+            if (!it) return;
+            b.disabled = true; b.textContent = "…";
+            const r = await removeItem(it);
+            lastStatus = r.shared ? " · 已删除（本地+共享）"
+              : r.local ? " · 已删除（本地）"
+              : r.isMine ? " · 共享删除失败" : " · 已从本页移除";
+            if (!panel.hidden) paintPanel();
+          };
+        });
+      };
+      paintMine();
+
       panel.querySelector("#dmExport").onclick = () => {
         const data = readLocal(curId, curEp);
         const blob = new Blob([JSON.stringify(data, null, 1)], { type: "application/json" });
@@ -384,6 +433,39 @@
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 1000);
       };
+    }
+
+    // 删除一条弹幕：本地直接删；共享带 id+token 通知 edge
+    async function removeItem(it) {
+      const key = itemKey(it);
+      const isMine = it.token && it.token === getToken();
+      // 本地
+      const loc = readLocal(curId, curEp);
+      const rest = loc.filter((x) => !(it.id ? x.id === it.id : itemKey(x) === key));
+      if (rest.length !== loc.length) writeLocal(curId, curEp, rest);
+      // 共享
+      const c = CFG();
+      let sharedOk = false;
+      if (isMine && c.provider === "edge" && c.endpoint && it.id) {
+        try {
+          const r = await fetch(`${c.endpoint.replace(/\/$/, "")}/${encodeURIComponent(curId)}/${curEp}`, {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ op: "del", id: it.id, token: it.token }),
+          });
+          const d = await r.json().catch(() => ({}));
+          sharedOk = !!d.ok;
+        } catch {}
+      }
+      // 本地可见项移除
+      items = items.filter((x) => !(it.id ? x.id === it.id : itemKey(x) === key));
+      if (sharedOk) {
+        const restEdge = items.filter((x) => !(x.id === it.id));
+        items = restEdge;
+      }
+      const before = edgeSeen.n;
+      if (sharedOk && edgeSeen.id === curId && edgeSeen.ep === curEp) edgeSeen.n = Math.max(0, before - 1);
+      paintPanel();
+      return { local: rest.length !== loc.length, shared: sharedOk, isMine };
     }
 
     function togglePanel(force) {

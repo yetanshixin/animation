@@ -75,13 +75,32 @@ export default async (request) => {
         }
         if (request.method === "POST") {
           const body = await request.json();
+          const cur = (await store.get(key, { type: "json" })) || [];
+          // 删除自己的弹幕：{ op: "del", id, token }
+          if (body?.op === "del") {
+            const id = String(body.id || ""), tk = String(body.token || "");
+            if (!id || !tk) return new Response("Bad del", { status: 400, headers: dmCors });
+            const before = cur.length;
+            const kept = cur.filter((x) => !(x.id === id && x.token === tk));
+            if (kept.length === before) {
+              return new Response(JSON.stringify({ ok: false, error: "not found or token mismatch" }), {
+                status: 200, headers: { ...dmCors, "Content-Type": "application/json; charset=utf-8" },
+              });
+            }
+            await store.setJSON(key, kept);
+            return new Response(JSON.stringify({ ok: true, n: kept.length }), {
+              status: 200, headers: { ...dmCors, "Content-Type": "application/json; charset=utf-8" },
+            });
+          }
+          // 新增弹幕：{ t, text, mode, color, id, token }
           const text = String(body?.text || "").slice(0, 80);
           const t = Number(body?.t);
           const mode = Number(body?.mode) || 0;
           const color = /^#[0-9a-fA-F]{3,8}$/.test(body?.color || "") ? body.color : "#fff";
+          const id = String(body?.id || "").slice(0, 40);
+          const token = String(body?.token || "").slice(0, 80);
           if (!text || !isFinite(t) || t < 0) return new Response("Bad body", { status: 400, headers: dmCors });
-          const cur = (await store.get(key, { type: "json" })) || [];
-          cur.push({ t: Math.round(t * 10) / 10, text, mode, color });
+          cur.push({ t: Math.round(t * 10) / 10, text, mode, color, id: id || undefined, token: token || undefined });
           if (cur.length > 5000) cur.splice(0, cur.length - 5000);
           await store.setJSON(key, cur);
           return new Response(JSON.stringify({ ok: true, n: cur.length }), {

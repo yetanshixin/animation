@@ -5,6 +5,7 @@
  *   · 未配置 / 加载失败时安静隐藏
  * ==========================================================================*/
 (() => {
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const section = () => document.querySelector("#commentsSection");
   const host = () => document.querySelector("#giscusHost");
   let currentTerm = "";
@@ -59,21 +60,47 @@
     }, 8000);
   }
 
-  // giscus 通过 postMessage 回报错误/状态（如「评论已禁用」），显示更明确的诊断提示
+  // giscus 通过 postMessage 回报状态；首次在某集发评论时它内部会先 404 再自动建 Discussion，
+  // 期间的 “Discussion not found” 属于瞬时状态，不能直接当失败显示。仅在持续无响应时给诊断。
+  let errCount = 0, lastErr = "";
+  let errTimer = 0;
+  function showCommentError(msg) {
+    const s = section();
+    const h = host();
+    if (!s || !h) return;
+    let box = h.querySelector(".comments-error");
+    if (!box) {
+      box = document.createElement("div");
+      box.className = "comments-empty comments-error";
+      h.appendChild(box);
+    }
+    box.innerHTML = `评论区加载异常：${esc(msg)}<br>
+      请确认已在本仓库安装 <a href="https://github.com/apps/giscus" target="_blank" rel="noopener">giscus App</a> 且 Discussions 已开启。
+      <button type="button" class="comments-retry" id="commentsRetry">重试</button>`;
+    box.querySelector("#commentsRetry").onclick = () => {
+      errCount = 0; lastErr = ""; box.remove();
+      const p = new URLSearchParams(location.search);
+      update({ id: p.get("id"), ep: Number(p.get("ep")) || 1 });
+    };
+  }
+  function clearCommentError() {
+    host()?.querySelector(".comments-error")?.remove();
+  }
   window.addEventListener("message", (e) => {
     if (!/giscus\.app$/.test(new URL(e.origin).hostname || "")) return;
     const d = e.data;
     if (!d || typeof d !== "object") return;
+    if (Array.isArray(d.giscus) || d.giscus?.resizeHeight != null) { clearCommentError(); errCount = 0; return; }
     const err = d.giscus?.error || d.error;
-    if (err) {
-      const s = section();
+    if (!err) return;
+    lastErr = String(err);
+    errCount += 1;
+    clearTimeout(errTimer);
+    // 瞬时错误（如首次建讨论的 Discussion not found）等 4 秒；若期间成功渲染则清除
+    errTimer = setTimeout(() => {
       const h = host();
-      if (!s || !h) return;
-      s.hidden = false;
-      h.insertAdjacentHTML("beforeend",
-        `<div class="comments-empty">giscus 返回错误：${String(err).slice(0, 160)}<br>
-          若提示「评论已禁用」：请确认已在本仓库安装 <a href="https://github.com/apps/giscus" target="_blank" rel="noopener">giscus App</a> 且 Discussions 已开启。</div>`);
-    }
+      if (errCount >= 2 && h && !h.querySelector("iframe")) showCommentError(lastErr);
+    }, 4000);
   });
 
   function termOf(detail) {
@@ -90,6 +117,13 @@
     pendingDetail = { ...(pendingDetail || {}), ...detail, id: term.split(":")[1] };
     currentEpisodeTerm = term;
     if (!visible) return;               // 还没滚到评论区，等进入视口再建
+    if (term !== currentTerm) build(term);
+  }
+
+  function update(detail) {
+    const term = termOf(detail);
+    if (!term || !cfg()) return;
+    visible = true;
     if (term !== currentTerm) build(term);
   }
 
