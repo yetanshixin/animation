@@ -1255,7 +1255,6 @@
     const wasHidden = shell.classList.contains("controls-hidden");
     shell.classList.remove("controls-hidden");
     // 从隐藏态恢复时，抑制 500ms 内的悬停弹窗（避免鼠标恰好停在按钮上自动弹出）
-    if (wasHidden) hoverSuppressUntil = Date.now() + 500;
     clearTimeout(hideTimer);
     if (!isFullscreen()) return;
     // 播放或暂停都计时隐藏；鼠标一动就重新显示，便于暂停后截图
@@ -1271,9 +1270,7 @@
   /** 隐藏时把所有浮层真正关掉（和 subPanel 的 hidden 一致） */
   function forceHidePops() {
     const sp = $("#speedPop"); if (sp) sp.hidden = true;
-    const vp = $("#volPop");   if (vp) vp.hidden = true;
     const osd = $("#osd");     if (osd) { osd.hidden = true; osd.classList.remove("show"); }
-    clearTimeout(volTimer);
     clearTimeout(osdTimer);
   }
 
@@ -1461,10 +1458,7 @@
     shell.addEventListener("touchcancel", end);
   }
 
-  /* ── 音量悬浮窗 ───────────────────────────────────────────────────── */
-  let volTimer = 0;
-  let hoverSuppressUntil = 0;      // 控件条刚恢复时短暂抑制悬停弹窗
-
+  /* ── 音量（常驻滑块，紧贴静音按钮右侧） ───────────────────────────── */
   function syncMuteIcon() {
     const off = video.muted || video.volume === 0;
     $("#bMute").innerHTML = off ? ICON.mute : ICON.vol;
@@ -1477,56 +1471,26 @@
     const v = Math.round((video.muted ? 0 : video.volume) * 100);
     r.value = String(v);
     r.style.setProperty("--vol-pct", v + "%");
-    $("#volVal").textContent = String(v);
+    const val = $("#volVal");
+    if (val) val.textContent = String(v);
   }
 
-  function openVolPop() {
-    const pop = $("#volPop");
-    if (!pop) return;
-    updateVolPop();
-    pop.hidden = false;
-  }
-
-  function closeVolPop(delay = 0) {
-    clearTimeout(volTimer);
-    if (delay <= 0) { const p = $("#volPop"); if (p) p.hidden = true; return; }
-    volTimer = setTimeout(() => { const p = $("#volPop"); if (p) p.hidden = true; }, delay);
-  }
-
-  function bindVolPop() {
-    const wrap = $("#volWrap");
-    const pop = $("#volPop");
+  function bindVolSlider() {
     const range = $("#volRange");
-    if (!wrap || !pop) return;
-
-    // 悬停显示，移出后延迟关闭（留出移动到弹窗的时间）
-    wrap.addEventListener("mouseenter", () => {
-      if (Date.now() < hoverSuppressUntil) return;   // 控件条刚恢复，忽略这次悬停
-      openVolPop();
-    });
-    wrap.addEventListener("mouseleave", () => closeVolPop(320));
-    pop.addEventListener("mouseenter", () => clearTimeout(volTimer));
-    pop.addEventListener("mouseleave", () => closeVolPop(220));
-
-    // 触摸设备：点击图标切换弹窗
-    $("#bMute").addEventListener("touchstart", (e) => {
-      e.preventDefault();
-      pop.hidden ? openVolPop() : closeVolPop();
-    }, { passive: false });
-
+    if (!range) return;
     range.addEventListener("input", () => {
       const v = Number(range.value) / 100;
       video.volume = v;
       if (v > 0 && video.muted) video.muted = false;
       savePref({ volume: v, muted: video.muted });
       range.style.setProperty("--vol-pct", range.value + "%");
-      $("#volVal").textContent = range.value;
+      const val = $("#volVal");
+      if (val) val.textContent = range.value;
       syncMuteIcon();
     });
-
     video.addEventListener("volumechange", () => {
       syncMuteIcon();
-      if (!pop.hidden) updateVolPop();
+      updateVolPop();
     });
   }
 
@@ -1534,19 +1498,13 @@
   function bindWheelVolume() {
     const box = $(".video-box");
     if (!box) return;
-    let wheelAcc = 0;
     box.addEventListener("wheel", (e) => {
-      // 弹窗打开时不拦截，交给滑块
-      if (e.target.closest(".vol-pop")) return;
+      if (e.target.closest(".vol-wrap")) return;      // 滑条上滚轮不拦截
       e.preventDefault();
-      // 方向：向上滚增大（deltaY < 0）
       const dir = e.deltaY < 0 ? 1 : -1;
       const cur = video.muted ? 0 : video.volume;
       const next = Math.max(0, Math.min(1, cur + dir * 0.05));
       setVolume(next);
-      openVolPop();
-      clearTimeout(volTimer);
-      volTimer = setTimeout(() => { const p = $("#volPop"); if (p) p.hidden = true; }, 1200);
     }, { passive: false });
   }
 
@@ -1584,7 +1542,6 @@
     // 点别处关闭
     document.addEventListener("click", (e) => {
       if (!e.target.closest("#speedWrap")) toggleSpeedPop(false);
-      if (!e.target.closest("#volWrap")) closeVolPop();
     });
   }
 
@@ -1691,7 +1648,7 @@
       updateVolPop();
     };
 
-    bindVolPop();
+    bindVolSlider();
     bindWheelVolume();
     bindSpeedPop();
     $("#bSpeed").onclick = (e) => { e.stopPropagation(); toggleSpeedPop(); };

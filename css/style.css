@@ -695,7 +695,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
   transform: translateY(10px) !important;
   pointer-events: none !important;
 }
-.player-shell.controls-hidden .vol-pop,
 .player-shell.controls-hidden .speed-pop,
 .player-shell.controls-hidden .sub-panel,
 .player-shell.controls-hidden .dm-panel,
@@ -874,43 +873,36 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .off-step:hover { border-color: var(--line-2); }
 .off-step:active { background: var(--accent, #7c5cff); border-color: transparent; color: #fff; }
 
-/* ── 音量悬浮窗 ───────────────────────────────────────────────────── */
-.vol-wrap { position: relative; display: inline-flex; }
-.vol-pop {
-  position: absolute; bottom: calc(100% + 10px); left: 50%;
-  transform: translateX(-50%);
-  display: flex; align-items: center; gap: 8px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: rgba(18, 18, 24, .97);
-  border: 1px solid var(--line);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, .55);
-  z-index: 25;
-  width: 148px;
-}
-.vol-pop input[type=range] {
-  flex: 1; min-width: 0; height: 20px;
+/* ── 音量：静音按钮 + 常驻滑块（紧贴按钮右侧） ─────────────────────── */
+.vol-wrap { position: relative; display: inline-flex; align-items: center; gap: 0; }
+.vol-wrap #bMute { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.vol-wrap #volRange {
+  width: 92px; min-width: 60px; height: 40px; margin: 0;
   -webkit-appearance: none; appearance: none;
-  background: transparent; margin: 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-left: 0;
+  border-radius: 0 12px 12px 0;
+  padding: 0 8px;
   --vol-pct: 100%;
+  cursor: pointer;
 }
-.vol-pop input[type=range]::-webkit-slider-runnable-track {
+.vol-wrap #volRange::-webkit-slider-runnable-track {
   height: 5px; border-radius: 99px;
-  /* 白点左侧蓝色，右侧灰色 */
   background: linear-gradient(to right,
     #7c5cff 0%, #22d3ee var(--vol-pct),
     rgba(255,255,255,.18) var(--vol-pct), rgba(255,255,255,.18) 100%);
 }
-.vol-pop input[type=range]::-webkit-slider-thumb {
+.vol-wrap #volRange::-webkit-slider-thumb {
   -webkit-appearance: none; appearance: none;
   width: 13px; height: 13px; margin-top: -4px;
   border-radius: 50%; background: #fff; cursor: pointer;
   position: relative; z-index: 2;
 }
-.vol-pop input[type=range]::-moz-range-track { height: 5px; border-radius: 99px; background: rgba(255,255,255,.18); }
-.vol-pop input[type=range]::-moz-range-progress { height: 5px; border-radius: 99px; background: linear-gradient(to right, #7c5cff, #22d3ee); }
-.vol-pop input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: 0; border-radius: 50%; background: #fff; }
-.vol-val { flex: 0 0 26px; text-align: right; font-size: 12px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.vol-wrap #volRange::-moz-range-track { height: 5px; border-radius: 99px; background: rgba(255,255,255,.18); }
+.vol-wrap #volRange::-moz-range-progress { height: 5px; border-radius: 99px; background: linear-gradient(to right, #7c5cff, #22d3ee); }
+.vol-wrap #volRange::-moz-range-thumb { width: 13px; height: 13px; border: 0; border-radius: 50%; background: #fff; }
+.vol-val { display: none; }
 
 /* ── 倍速选择窗 ───────────────────────────────────────────────────── */
 .speed-wrap { position: relative; display: inline-flex; }
