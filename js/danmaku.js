@@ -248,6 +248,17 @@
       kick();
     }
 
+    // 只刷新共享弹幕（保留本地），不打断当前画面：替换 items 里来自 edge 的部分
+    async function refresh() {
+      const c = CFG();
+      if (!curId || c.provider !== "edge" || !c.endpoint) return;
+      const ed = await fetchEdge(curId, curEp);
+      const loc = readLocal(curId, curEp);
+      const st = await fetchStatic(curId, curEp);
+      items = [...st, ...ed, ...loc].sort((a, b) => a.t - b.t);
+      paintPanel();
+    }
+
     async function send(text, mode = 0, color = "#fff") {
       const t = Math.round((video.currentTime || 0) * 10) / 10;
       const it = { t, text, mode, color };
@@ -274,7 +285,9 @@
     function paintPanel() {
       const locN = curId ? readLocal(curId, curEp).length : 0;
       panel.innerHTML = `
-        <div class="dm-head"><b>弹幕设置</b><button type="button" class="dm-close" id="dmClose">×</button></div>
+        <div class="dm-head"><b>弹幕设置</b><span>
+          <button type="button" class="dm-refresh" id="dmRefresh" title="重新拉取共享弹幕">刷新</button>
+          <button type="button" class="dm-close" id="dmClose">×</button></span></div>
         <label class="dm-switch"><input type="checkbox" id="dmOn" ${settings.on ? "checked" : ""}> 显示弹幕</label>
         <div class="dm-row"><span>不透明度</span><input type="range" id="dmOp" min="20" max="100" value="${settings.opacity}"><i id="dmOpV">${settings.opacity}</i></div>
         <div class="dm-row"><span>字号</span><input type="range" id="dmFs" min="14" max="44" value="${settings.fontSize}"><i id="dmFsV">${settings.fontSize}</i></div>
@@ -288,6 +301,8 @@
         <div class="dm-foot">本集本地弹幕 ${locN} 条 · <button type="button" id="dmExport" class="dm-link">导出我的弹幕</button></div>`;
 
       panel.querySelector("#dmClose").onclick = (e) => { e.stopPropagation(); togglePanel(false); };
+      const rf = panel.querySelector("#dmRefresh");
+      if (rf) rf.onclick = (e) => { e.stopPropagation(); refresh(); };
       panel.querySelector("#dmOn").onchange = (e) => { settings.on = e.target.checked; saveSet(); apply(); syncBtn(); };
       const bindRange = (id, key, vid, fmt) => {
         const el = panel.querySelector(id), v = panel.querySelector(vid);
@@ -333,7 +348,7 @@
     });
     window.addEventListener("resize", () => { clearLayer(); });
 
-    layer._dm = { load, send, setOn: (v) => { settings.on = !!v; saveSet(); apply(); syncBtn(); } };
+    layer._dm = { load, send, refresh, setOn: (v) => { settings.on = !!v; saveSet(); apply(); syncBtn(); } };
     window.Danmaku = { ...(window.Danmaku || {}), instance: layer._dm };
 
     applyStyle();

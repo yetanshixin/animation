@@ -1403,3 +1403,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
   background: var(--brand); color: #fff; font-weight: 700;
 }
 .video-box.sub-drag { outline: 2px dashed var(--brand-2, #22d3ee); outline-offset: -4px; }
+.dm-refresh { background: none; border: 1px solid var(--line-2, #444); border-radius: 6px; color: var(--text-dim);
+  font-size: 12px; padding: 1px 8px; margin-right: 6px; cursor: pointer; }
+.dm-refresh:hover { color: var(--text); border-color: var(--brand-2, #22d3ee); }
