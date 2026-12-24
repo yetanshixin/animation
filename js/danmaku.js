@@ -273,24 +273,30 @@
     async function send(text, mode = 0, color = "#fff") {
       const t = Math.round((video.currentTime || 0) * 10) / 10;
       const it = { t, text, mode, color };
-      if (!curId) return;
+      if (!curId) return { shared: false };
+      // 先存本地：即使共享接口失败，自己也能看到
       const loc = readLocal(curId, curEp);
       loc.push(it);
       writeLocal(curId, curEp, loc);
       items.push(it);
       items.sort((a, b) => a.t - b.t);
-      // 可选：共享到边缘函数
+      // 自动提交到共享接口（provider=edge）
       const c = CFG();
       if (c.provider === "edge" && c.endpoint) {
         try {
-          await fetch(`${c.endpoint.replace(/\/$/, "")}/${encodeURIComponent(curId)}/${curEp}`, {
+          const r = await fetch(`${c.endpoint.replace(/\/$/, "")}/${encodeURIComponent(curId)}/${curEp}`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(it),
           });
+          if (!r.ok) throw new Error("HTTP " + r.status);
           if (edgeSeen.id === curId && edgeSeen.ep === curEp) edgeSeen.n += 1;
-        } catch {}
+          return { shared: true };
+        } catch (e) {
+          return { shared: false, error: String(e.message || e) };
+        }
       }
+      return { shared: false, local: true };
     }
 
     /* ── 设置面板 ── */
@@ -310,7 +316,7 @@
           <input type="color" id="dmColor" value="#ffffff" title="弹幕颜色">
           <button type="button" id="dmSend">发送</button>
         </div>
-        <div class="dm-foot">本集本地弹幕 ${locN} 条 · <button type="button" id="dmExport" class="dm-link">导出我的弹幕</button></div>`;
+        <div class="dm-foot">本集本地弹幕 ${locN} 条 · <button type="button" id="dmExport" class="dm-link">导出我的弹幕</button><span id="dmStatus"></span></div>`;
 
       panel.querySelector("#dmClose").onclick = (e) => { e.stopPropagation(); togglePanel(false); };
       panel.querySelector("#dmOn").onchange = (e) => { settings.on = e.target.checked; saveSet(); apply(); syncBtn(); };
@@ -322,16 +328,29 @@
       bindRange("#dmFs", "fontSize", "#dmFsV", (x) => x);
       bindRange("#dmSp", "speed", "#dmSpV", (x) => x + "x");
       panel.querySelector("#dmBlock").oninput = (e) => { settings.block = e.target.value; saveSet(); };
-      const doSend = () => {
+      const doSend = async () => {
         const inp = panel.querySelector("#dmText");
         const txt = inp.value.trim();
         if (!txt) return;
-        send(txt, Number(panel.querySelector("#dmMode").value), panel.querySelector("#dmColor").value || "#ffffff");
         inp.value = "";
         inp.focus();
+        const st = panel.querySelector("#dmStatus");
+        const res = await send(txt, Number(panel.querySelector("#dmMode").value), panel.querySelector("#dmColor").value || "#ffffff");
+        if (st) {
+          st.textContent = res.shared ? " · 已提交共享，其他用户刷新可见"
+            : res.local ? " · 仅本地（未配置共享接口）"
+            : " · 共享提交失败（已存本地）";
+        }
       };
       panel.querySelector("#dmSend").onclick = doSend;
       panel.querySelector("#dmText").onkeydown = (e) => { if (e.key === "Enter") doSend(); };
+      const refreshFoot = () => {
+        const f = panel.querySelector(".dm-foot");
+        if (f && curId) {
+          const n = readLocal(curId, curEp).length;
+          f.firstChild.textContent = `本集本地弹幕 ${n} 条 · `;
+        }
+      };
       panel.querySelector("#dmExport").onclick = () => {
         const data = readLocal(curId, curEp);
         const blob = new Blob([JSON.stringify(data, null, 1)], { type: "application/json" });
