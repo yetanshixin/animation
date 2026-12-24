@@ -1929,13 +1929,16 @@
         ${next ? `<a class="btn btn-ghost" href="watch.html?id=${encodeURIComponent(next.id)}" title="${esc(next.title)}">${esc(seasonLabel(next))} →</a>` : ""}`;
       nb.hidden = !prev && !next;
     }
-    // 系列作品卡片区（页面底部，相关推荐上方）
+    // 系列作品卡片区（页面底部，放在「相关推荐」标题之前）
     if (!sec) {
       sec = document.createElement("section");
       sec.id = "seriesSection";
       sec.className = "series-section";
-      const rel = $("#relatedGrid")?.closest(".section-head") || $("#relatedGrid");
-      if (rel && rel.parentNode) rel.parentNode.insertBefore(sec, rel);
+      const relGrid = $("#relatedGrid");
+      const relHead = relGrid?.previousElementSibling?.classList?.contains("section-head")
+        ? relGrid.previousElementSibling : null;
+      const anchor = relHead || relGrid;
+      if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(sec, anchor);
       else $(".watch-main")?.appendChild(sec);
     }
     sec.innerHTML = `
