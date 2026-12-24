@@ -53,6 +53,17 @@
     return out;
   }
 
+  /** 去重键：同时间（0.1s）+ 同文本 + 同模式 + 同颜色 */
+  const itemKey = (x) => `${Math.round(Number(x.t) * 10)}|${x.text}|${Number(x.mode) || 0}|${String(x.color || "").toLowerCase()}`;
+  /** 合并去重：后面的来源覆盖前面的（优先级 static < edge < local） */
+  function mergeItems(...lists) {
+    const map = new Map();
+    for (const arr of lists) {
+      for (const x of arr || []) map.set(itemKey(x), x);
+    }
+    return [...map.values()].sort((a, b) => a.t - b.t);
+  }
+
   function create() {
     const video = document.querySelector("#video");
     const box = document.querySelector(".video-box");
@@ -94,6 +105,7 @@
     }
 
     let curId = "", curEp = 0;
+    let lastStatus = "";
     let items = [];
     let lastT = 0;
     let raf = 0;
@@ -241,8 +253,7 @@
       const [st, ed] = await Promise.all([fetchStatic(id, ep), fetchEdge(id, ep)]);
       if (seq !== loadSeq) return;
       const loc = readLocal(id, ep);
-      const all = [...st, ...ed, ...loc].sort((a, b) => a.t - b.t);
-      items = all;
+      items = mergeItems(st, ed, loc);
       edgeSeen = { id, ep, n: ed.length };
       clearLayer();
       lastT = Math.max(0, (video.currentTime || 0) - 0.05);
@@ -257,13 +268,9 @@
       const c = CFG();
       if (!curId || c.provider !== "edge" || !c.endpoint) return;
       const ed = await fetchEdge(curId, curEp);
-      const same = edgeSeen.id === curId && edgeSeen.ep === curEp;
-      const base = same ? edgeSeen.n : 0;
-      if (ed.length > base) {
-        const fresh = ed.slice(base);
-        items = [...items, ...fresh].sort((a, b) => a.t - b.t);
-      }
-      edgeSeen = { id: curId, ep: curEp, n: Math.max(base, ed.length) };
+      const hasNew = ed.length > (edgeSeen.id === curId && edgeSeen.ep === curEp ? edgeSeen.n : 0);
+      if (hasNew) items = mergeItems(items, ed);
+      edgeSeen = { id: curId, ep: curEp, n: Math.max(edgeSeen.id === curId && edgeSeen.ep === curEp ? edgeSeen.n : 0, ed.length) };
     }
     function startPoll() {
       clearInterval(pollTimer);
@@ -278,8 +285,7 @@
       const loc = readLocal(curId, curEp);
       loc.push(it);
       writeLocal(curId, curEp, loc);
-      items.push(it);
-      items.sort((a, b) => a.t - b.t);
+      items = mergeItems(items, [it]);
       // 自动提交到共享接口（provider=edge）
       const c = CFG();
       if (c.provider === "edge" && c.endpoint) {
@@ -291,6 +297,10 @@
           });
           if (!r.ok) throw new Error("HTTP " + r.status);
           if (edgeSeen.id === curId && edgeSeen.ep === curEp) edgeSeen.n += 1;
+          // 已提交共享：从本地存储移除，避免线上+本地两份重复
+          const rest = readLocal(curId, curEp).filter((x) => itemKey(x) !== itemKey(it));
+          writeLocal(curId, curEp, rest);
+          items = mergeItems(items);
           return { shared: true };
         } catch (e) {
           return { shared: false, error: String(e.message || e) };
@@ -316,7 +326,7 @@
           <input type="color" id="dmColor" value="#ffffff" title="弹幕颜色">
           <button type="button" id="dmSend">发送</button>
         </div>
-        <div class="dm-foot">本集本地弹幕 ${locN} 条 · <button type="button" id="dmExport" class="dm-link">导出我的弹幕</button><span id="dmStatus"></span></div>`;
+        <div class="dm-foot">本集本地弹幕 ${locN} 条 · <button type="button" id="dmExport" class="dm-link">导出我的弹幕</button><span id="dmStatus">${lastStatus}</span></div>`;
 
       panel.querySelector("#dmClose").onclick = (e) => { e.stopPropagation(); togglePanel(false); };
       panel.querySelector("#dmOn").onchange = (e) => { settings.on = e.target.checked; saveSet(); apply(); syncBtn(); };
@@ -332,15 +342,16 @@
         const inp = panel.querySelector("#dmText");
         const txt = inp.value.trim();
         if (!txt) return;
+        const mode = Number(panel.querySelector("#dmMode").value);
+        const color = panel.querySelector("#dmColor").value || "#ffffff";
         inp.value = "";
-        inp.focus();
-        const st = panel.querySelector("#dmStatus");
-        const res = await send(txt, Number(panel.querySelector("#dmMode").value), panel.querySelector("#dmColor").value || "#ffffff");
-        if (st) {
-          st.textContent = res.shared ? " · 已提交共享，其他用户刷新可见"
-            : res.local ? " · 仅本地（未配置共享接口）"
-            : " · 共享提交失败（已存本地）";
-        }
+        const res = await send(txt, mode, color);
+        lastStatus = res.shared ? " · 已提交共享，其他用户刷新可见"
+          : res.local ? " · 仅本地（未配置共享接口）"
+          : " · 共享提交失败（已存本地）";
+        if (!panel.hidden) paintPanel();
+        const inp2 = panel.querySelector("#dmText");
+        if (inp2) inp2.focus();
       };
       panel.querySelector("#dmSend").onclick = doSend;
       panel.querySelector("#dmText").onkeydown = (e) => { if (e.key === "Enter") doSend(); };
@@ -365,7 +376,7 @@
     function togglePanel(force) {
       const show = force ?? panel.hidden;
       panel.hidden = !show;
-      if (show) paintPanel();
+      if (show) { lastStatus = ""; paintPanel(); }
     }
 
     video.addEventListener("seeked", () => { clearLayer(); lastT = video.currentTime || 0; });

@@ -8,6 +8,7 @@
   const section = () => document.querySelector("#commentsSection");
   const host = () => document.querySelector("#giscusHost");
   let currentTerm = "";
+  let currentEpisodeTerm = "";
   let visible = false;
   let pendingDetail = null;
 
@@ -58,6 +59,23 @@
     }, 8000);
   }
 
+  // giscus 通过 postMessage 回报错误/状态（如「评论已禁用」），显示更明确的诊断提示
+  window.addEventListener("message", (e) => {
+    if (!/giscus\.app$/.test(new URL(e.origin).hostname || "")) return;
+    const d = e.data;
+    if (!d || typeof d !== "object") return;
+    const err = d.giscus?.error || d.error;
+    if (err) {
+      const s = section();
+      const h = host();
+      if (!s || !h) return;
+      s.hidden = false;
+      h.insertAdjacentHTML("beforeend",
+        `<div class="comments-empty">giscus 返回错误：${String(err).slice(0, 160)}<br>
+          若提示「评论已禁用」：请确认已在本仓库安装 <a href="https://github.com/apps/giscus" target="_blank" rel="noopener">giscus App</a> 且 Discussions 已开启。</div>`);
+    }
+  });
+
   function termOf(detail) {
     const p = new URLSearchParams(location.search);
     const id = detail?.id || p.get("id");
@@ -66,10 +84,11 @@
   }
 
   function onEpisode(detail) {
-    pendingDetail = detail;
     const term = termOf(detail);
     if (!term) return;
     if (!cfg()) return;                 // 未配置评论：整块保持隐藏
+    pendingDetail = { ...(pendingDetail || {}), ...detail, id: term.split(":")[1] };
+    currentEpisodeTerm = term;
     if (!visible) return;               // 还没滚到评论区，等进入视口再建
     if (term !== currentTerm) build(term);
   }
@@ -77,11 +96,22 @@
   function observe() {
     const s = section();
     if (!s) return;
-    // hidden 元素不会被 IntersectionObserver 命中：配置有效时先显示占位容器再观察
+    // giscus 登录回调带 ?giscus=token：应立即加载（giscus client.js 会消费该参数并写入 localStorage 后清理 URL）
+    const hasGiscusParam = new URLSearchParams(location.search).has("giscus");
     if (cfg()) s.hidden = false;
+    if (hasGiscusParam) {
+      visible = true;
+      const p = new URLSearchParams(location.search);
+      pendingDetail = { id: p.get("id"), ep: Number(p.get("ep")) || 1 };
+      currentEpisodeTerm = termOf(pendingDetail);
+      if (currentEpisodeTerm && cfg()) build(currentEpisodeTerm);
+      window.addEventListener("ah:episode", (e) => onEpisode(e.detail));
+      return;
+    }
     if (!("IntersectionObserver" in window)) {
       visible = true;
-      onEpisode(pendingDetail);
+      const term = currentEpisodeTerm || termOf(pendingDetail);
+      if (term && cfg()) build(term);
       window.addEventListener("ah:episode", (e) => onEpisode(e.detail));
       return;
     }
@@ -90,7 +120,9 @@
         if (!en.isIntersecting) return;
         visible = true;
         io.disconnect();
-        onEpisode(pendingDetail);
+        // 用最新一集的 term（ah:episode 可能早于进入视口触发）
+        const term = currentEpisodeTerm || termOf(pendingDetail);
+        if (term && cfg() && term !== currentTerm) build(term);
       });
     }, { rootMargin: "300px" });
     io.observe(s);

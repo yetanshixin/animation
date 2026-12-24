@@ -112,8 +112,11 @@
       });
     }
 
-    // 更新 URL（不刷新，便于分享/回退）
-    history.replaceState(null, "", `watch.html?id=${encodeURIComponent(a.id)}&ep=${ep}`);
+    // 更新 URL（不刷新，便于分享/回退）；保留 giscus 登录回调参数，否则评论登录态会丢
+    const giscusParam = new URLSearchParams(location.search).get("giscus");
+    const nextUrl = `watch.html?id=${encodeURIComponent(a.id)}&ep=${ep}` +
+      (giscusParam ? `&giscus=${encodeURIComponent(giscusParam)}` : "");
+    history.replaceState(null, "", nextUrl);
     paintOg(a, item);
   }
 
