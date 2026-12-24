@@ -43,12 +43,19 @@
     sc.setAttribute("data-theme", "transparent_dark");
     sc.setAttribute("data-lang", c.lang || "zh-CN");
     sc.setAttribute("data-loading", "lazy");
-    sc.onerror = () => { s.hidden = true; };
+    let tried = 0;
+    sc.onerror = () => {
+      // giscus.app 偶发失败：重试一次，仍失败则隐藏
+      if (tried < 1) {
+        tried += 1;
+        setTimeout(() => build(term), 1500);
+      } else if (s) s.hidden = true;
+    };
     h.appendChild(sc);
-    // 6 秒内没长出 iframe（被墙 / 未安装 giscus App）就隐藏，不占版面
+    // 8 秒内没长出 iframe（被墙 / 未安装 giscus App）就隐藏，不占版面
     setTimeout(() => {
       if (!h.querySelector("iframe") && s) s.hidden = true;
-    }, 6000);
+    }, 8000);
   }
 
   function termOf(detail) {

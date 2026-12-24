@@ -213,36 +213,52 @@
           if (e && e.name === "AbortError") { running = false; return; }
           throw e;
         }
-        let done = 0;
-        let totalBytes = 0;
-        for (const item of a.episodes) {
-          if (signal.aborted) break;
-          const name = names.epName(item.ep);
-          const sources = fetchableSources(a, item.ep);
-          if (!sources.length) continue;
-          showPanel(`下载整部（${done + 1}/${a.total}）`, name, (done / a.total) * 100, "开始下载…");
-          try {
-            const r = await fetchToWritable(sources, async () => {
-              const fh = await dir.getFileHandle(name, { create: true });
-              return fh.createWritable();
-            }, signal, (got, total) => {
-              const filePct = total ? got / total : 0;
-              const pct = ((done + filePct) / a.total) * 100;
-              showPanel(`下载整部（${done + 1}/${a.total}）`, name, pct,
-                total ? `${fmtSize(got)} / ${fmtSize(total)} · ${pct.toFixed(1)}%` : fmtSize(got));
-            });
-            totalBytes += r.bytes;
-            done += 1;
-          } catch (e) {
-            if (signal.aborted) break;
-            showPanel("下载出错", name, (done / a.total) * 100, `第 ${item.ep} 集失败：${e.message || e}，继续下一集`);
-            // 等 1.2 秒让用户看到错误，然后继续
-            await new Promise((res) => setTimeout(res, 1200));
-            done += 1;
+        const CONC = 2;                    // 整部下载并发数
+        let cursor = 0, done = 0, failed = 0, totalBytes = 0;
+        const progress = new Map();       // ep → 0..1 当前集进度
+        const refresh = () => {
+          let sum = 0;
+          for (const v of progress.values()) sum += v;
+          const pct = ((done + sum) / a.total) * 100;
+          showPanel(`下载整部（已完成 ${done}/${a.total}）`, curFile, pct,
+            `并发 ${CONC} · 失败 ${failed}` + (curSize ? ` · ${curSize}` : ""));
+        };
+        let curFile = "", curSize = "";
+        const worker = async () => {
+          for (;;) {
+            if (signal.aborted) return;
+            const idx = cursor++;
+            if (idx >= a.episodes.length) return;
+            const item = a.episodes[idx];
+            const name = names.epName(item.ep);
+            const sources = fetchableSources(a, item.ep);
+            if (!sources.length) { done += 1; refresh(); continue; }
+            try {
+              const r = await fetchToWritable(sources, async () => {
+                const fh = await dir.getFileHandle(name, { create: true });
+                return fh.createWritable();
+              }, signal, (got, total) => {
+                progress.set(item.ep, total ? got / total : 0);
+                curFile = name;
+                curSize = total ? `${fmtSize(got)} / ${fmtSize(total)}` : fmtSize(got);
+                refresh();
+              });
+              totalBytes += r.bytes;
+              progress.set(item.ep, 1);
+              done += 1;
+              refresh();
+            } catch (e) {
+              if (signal.aborted) return;
+              failed += 1;
+              progress.set(item.ep, 1);
+              done += 1;
+              refresh();
+            }
           }
-        }
+        };
+        await Promise.all(Array.from({ length: CONC }, () => worker()));
         if (signal.aborted) showPanel("已取消", "", (done / a.total) * 100, `已下载 ${done} 集`);
-        else showPanel("整部下载完成", `共 ${done} 集`, 100, `合计 ${fmtSize(totalBytes)}`);
+        else showPanel("整部下载完成", `共 ${done} 集${failed ? `（失败 ${failed} 集）` : ""}`, 100, `合计 ${fmtSize(totalBytes)}`);
       } else {
         // 不支持目录选择：逐集触发浏览器下载（每次会弹保存/下载提示）
         let done = 0;

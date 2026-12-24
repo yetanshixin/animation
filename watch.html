@@ -6,6 +6,8 @@
 <meta name="theme-color" content="#05050a">
 <title>播放 · 番剧馆</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%237c5cff'/><path d='M32 24v52l42-26z' fill='white'/></svg>">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
 <link rel="stylesheet" href="css/style.css">
 <link rel="preconnect" href="https://anime-proxy-backup.netlify.app" crossorigin>
 <link rel="preconnect" href="https://anime-proxy-pages.pages.dev" crossorigin>
@@ -99,6 +101,7 @@
             <div class="speed-pop" id="speedPop" hidden></div>
           </span>
           <button class="mini-btn" id="bPip" type="button" title="画中画" hidden></button>
+          <button class="mini-btn" id="bCast" type="button" title="投屏到电视" hidden></button>
           <button class="mini-btn" id="bFull" type="button" title="全屏"></button>
         </div>
       </div>
@@ -171,9 +174,11 @@
 <script src="data/animes/index.js"></script>
 <script src="js/common.js"></script>
 <script src="js/validate.js"></script>
+<script src="js/subs-utils.js"></script>
 <script src="js/danmaku.js"></script>
 <script src="js/comments.js"></script>
 <script src="js/download.js"></script>
 <script src="js/watch.js"></script>
+<script>if ("serviceWorker" in navigator) { addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {})); }</script>
 </body>
 </html>

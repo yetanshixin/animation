@@ -243,20 +243,31 @@
       const loc = readLocal(id, ep);
       const all = [...st, ...ed, ...loc].sort((a, b) => a.t - b.t);
       items = all;
+      edgeSeen = { id, ep, n: ed.length };
       clearLayer();
       lastT = Math.max(0, (video.currentTime || 0) - 0.05);
       kick();
+      startPoll();
     }
 
-    // 只刷新共享弹幕（保留本地），不打断当前画面：替换 items 里来自 edge 的部分
-    async function refresh() {
+    // 静默拉取共享弹幕：只追加新出现的条目（去重），不打断当前画面
+    let pollTimer = 0;
+    let edgeSeen = { id: "", ep: 0, n: 0 };
+    async function pollEdge() {
       const c = CFG();
       if (!curId || c.provider !== "edge" || !c.endpoint) return;
       const ed = await fetchEdge(curId, curEp);
-      const loc = readLocal(curId, curEp);
-      const st = await fetchStatic(curId, curEp);
-      items = [...st, ...ed, ...loc].sort((a, b) => a.t - b.t);
-      paintPanel();
+      const same = edgeSeen.id === curId && edgeSeen.ep === curEp;
+      const base = same ? edgeSeen.n : 0;
+      if (ed.length > base) {
+        const fresh = ed.slice(base);
+        items = [...items, ...fresh].sort((a, b) => a.t - b.t);
+      }
+      edgeSeen = { id: curId, ep: curEp, n: Math.max(base, ed.length) };
+    }
+    function startPoll() {
+      clearInterval(pollTimer);
+      pollTimer = setInterval(() => { if (!document.hidden) pollEdge(); }, 20000);
     }
 
     async function send(text, mode = 0, color = "#fff") {
@@ -277,6 +288,7 @@
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(it),
           });
+          if (edgeSeen.id === curId && edgeSeen.ep === curEp) edgeSeen.n += 1;
         } catch {}
       }
     }
@@ -285,9 +297,8 @@
     function paintPanel() {
       const locN = curId ? readLocal(curId, curEp).length : 0;
       panel.innerHTML = `
-        <div class="dm-head"><b>弹幕设置</b><span>
-          <button type="button" class="dm-refresh" id="dmRefresh" title="重新拉取共享弹幕">刷新</button>
-          <button type="button" class="dm-close" id="dmClose">×</button></span></div>
+        <div class="dm-head"><b>弹幕设置</b>
+          <button type="button" class="dm-close" id="dmClose">×</button></div>
         <label class="dm-switch"><input type="checkbox" id="dmOn" ${settings.on ? "checked" : ""}> 显示弹幕</label>
         <div class="dm-row"><span>不透明度</span><input type="range" id="dmOp" min="20" max="100" value="${settings.opacity}"><i id="dmOpV">${settings.opacity}</i></div>
         <div class="dm-row"><span>字号</span><input type="range" id="dmFs" min="14" max="44" value="${settings.fontSize}"><i id="dmFsV">${settings.fontSize}</i></div>
@@ -296,13 +307,12 @@
         <div class="dm-send">
           <input type="text" id="dmText" maxlength="60" placeholder="发一条弹幕（Enter 发送）">
           <select id="dmMode"><option value="0">滚动</option><option value="1">顶部</option><option value="2">底部</option></select>
+          <input type="color" id="dmColor" value="#ffffff" title="弹幕颜色">
           <button type="button" id="dmSend">发送</button>
         </div>
         <div class="dm-foot">本集本地弹幕 ${locN} 条 · <button type="button" id="dmExport" class="dm-link">导出我的弹幕</button></div>`;
 
       panel.querySelector("#dmClose").onclick = (e) => { e.stopPropagation(); togglePanel(false); };
-      const rf = panel.querySelector("#dmRefresh");
-      if (rf) rf.onclick = (e) => { e.stopPropagation(); refresh(); };
       panel.querySelector("#dmOn").onchange = (e) => { settings.on = e.target.checked; saveSet(); apply(); syncBtn(); };
       const bindRange = (id, key, vid, fmt) => {
         const el = panel.querySelector(id), v = panel.querySelector(vid);
@@ -316,7 +326,7 @@
         const inp = panel.querySelector("#dmText");
         const txt = inp.value.trim();
         if (!txt) return;
-        send(txt, Number(panel.querySelector("#dmMode").value));
+        send(txt, Number(panel.querySelector("#dmMode").value), panel.querySelector("#dmColor").value || "#ffffff");
         inp.value = "";
         inp.focus();
       };
@@ -348,7 +358,7 @@
     });
     window.addEventListener("resize", () => { clearLayer(); });
 
-    layer._dm = { load, send, refresh, setOn: (v) => { settings.on = !!v; saveSet(); apply(); syncBtn(); } };
+    layer._dm = { load, send, pollEdge, setOn: (v) => { settings.on = !!v; saveSet(); apply(); syncBtn(); } };
     window.Danmaku = { ...(window.Danmaku || {}), instance: layer._dm };
 
     applyStyle();

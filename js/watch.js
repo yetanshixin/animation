@@ -694,41 +694,7 @@
   /* ── 本地字幕：拖入或选择 .vtt/.srt，按当前播放时间匹配自绘字幕层 ── */
   const localSub = { active: false, name: "", cues: [], url: "" };
 
-  function srtToVtt(srt) {
-    const body = srt.replace(/^﻿/, "").replace(/\r\n?/g, "\n");
-    const blocks = body.split(/\n{2,}/);
-    const out = ["WEBVTT", ""];
-    for (const b of blocks) {
-      const lines = b.split("\n");
-      const ti = lines.findIndex((l) => l.includes("-->"));
-      if (ti < 0) continue;
-      const tm = lines[ti].replace(/(\d+):(\d+):(\d+)[,](\d+)/g, "$1:$2:$3.$4");
-      out.push(tm, ...lines.slice(ti + 1), "");
-    }
-    return out.join("\n");
-  }
-  function parseVttCues(vttText) {
-    const cues = [];
-    const body = vttText.replace(/^﻿/, "").replace(/\r\n?/g, "\n");
-    const blocks = body.split(/\n{2,}/);
-    const toSec = (s) => {
-      const m = s.trim().match(/^(\d+):(\d+):(\d+)[.](\d+)$/);
-      if (m) return Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) + Number(m[4]) / 1000;
-      const m2 = s.trim().match(/^(\d+):(\d+)[.](\d+)$/);
-      if (m2) return Number(m2[1]) * 60 + Number(m2[2]) + Number(m2[3]) / 1000;
-      return 0;
-    };
-    for (const b of blocks) {
-      const lines = b.split("\n");
-      const ti = lines.findIndex((l) => l.includes("-->"));
-      if (ti < 0) continue;
-      const [a, z] = lines[ti].split("-->");
-      const st = toSec(a), en = toSec((z || "").trim().split(" ")[0]);
-      const text = lines.slice(ti + 1).join("\n").replace(/<[^>]+>/g, "").replace(/\{[^}]*\}/g, "").trim();
-      if (text && en > st) cues.push({ start: st, end: en, text });
-    }
-    return cues;
-  }
+  const { srtToVtt, parseVttCues } = AH.SubsUtils;
 
   function loadLocalSubFile(file) {
     if (!file) return;
@@ -1643,6 +1609,7 @@
     btn.hidden = !ok;
     btn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><rect x="12" y="11" width="7" height="5" rx="1" fill="currentColor" stroke="none"/></svg>`;
     btn.title = document.pictureInPictureElement ? "退出画中画" : "画中画";
+    syncCastBtn();
   }
   async function togglePip() {
     if (!document.pictureInPictureEnabled) return;
@@ -1655,8 +1622,48 @@
     syncPipBtn();
   }
 
+  /* ── 投屏（Remote Playback API，Chromium 支持；配合 Chrome 内置 Cast） ── */
+  function syncCastBtn() {
+    const btn = $("#bCast");
+    if (!btn) return;
+    const ok = !!(video.remote && typeof video.remote.prompt === "function");
+    btn.hidden = !ok;
+    if (!ok) return;
+    btn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18h2a3 3 0 0 1 3 3"/><path d="M3 14a7 7 0 0 1 7 7"/><path d="M3 10a11 11 0 0 1 11 11"/><rect x="3" y="5" width="18" height="13" rx="2.5"/></svg>`;
+    btn.title = video.remote.state === "connected" ? "停止投屏" : "投屏到电视";
+  }
+  async function toggleCast() {
+    if (!(video.remote && video.remote.prompt)) return;
+    try {
+      if (video.remote.state === "connected") {
+        // Remote Playback 没有 disconnect()，切到下一个源即可结束投屏
+        video.pause();
+        showOsd(`${ICON.info}<span>已暂停投屏（可在电视端断开）</span>`, 1600);
+      } else {
+        await video.remote.prompt();
+        showOsd(`${ICON.info}<span>正在投屏…</span>`, 1400);
+      }
+    } catch (e) {
+      showOsd(`${ICON.warn}<span>投屏不可用（需 Chrome + 同一局域网）</span>`, 1600);
+    }
+    syncCastBtn();
+  }
+
   /* ── 事件绑定 ─────────────────────────────────────────────────────── */
   function bind() {
+    const castBtn = $("#bCast");
+    if (castBtn) {
+      castBtn.hidden = true;
+      castBtn.onclick = (e) => { e.stopPropagation(); toggleCast(); };
+      video.addEventListener("enterpictureinpicture", syncCastBtn);
+      video.addEventListener("leavepictureinpicture", syncCastBtn);
+      if (video.remote) {
+        video.remote.addEventListener?.("connecting", syncCastBtn);
+        video.remote.addEventListener?.("connected", syncCastBtn);
+        video.remote.addEventListener?.("disconnected", syncCastBtn);
+      }
+      syncCastBtn();
+    }
     const pipBtn = $("#bPip");
     if (pipBtn) {
       pipBtn.hidden = true;
