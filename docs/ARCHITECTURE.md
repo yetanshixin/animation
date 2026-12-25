@@ -160,15 +160,26 @@ Netlify Edge 边缘节点（就近接入）
         │
         ├─ CORS / OPTIONS / __ping 健康端点直接应答
         ├─ 校验 tag、file 只含 [\w.-]（防路径穿越）
+        ├─ 解析 Range → 对齐到 9MB 整块（CHUNK）
+        │     ├─ 块命中 Cache API → 直接从缓存流式输出（不再回源）
+        │     └─ 块未命中 → 回源拉整块（Range: cs-ce）→ 边流给浏览器边写入 Cache API
+        │                      ├─ 第 1 跳：6s 超时  ── 失败/5xx/429 ──►  第 2 跳：25s 超时
+        │                      └─ 只缓存完整 206 整块；客户端只要半块时不缓存
+        ├─ 块缓存 key 带 ETag 版本：…/<idx>?v=<etag>，文件更新不会读到旧块
+        ├─ HEAD / 后缀 Range / 多段 Range / 分块路径异常 → 直连透传兜底
         ▼
-   fetch GitHub Releases 原链
-        ├─ 第 1 跳：6s 超时  ── 失败/5xx/429 ──►  第 2 跳：25s 超时
-        ├─ 缓存策略：完整 200 → CDN 缓存 24h；带 Range 的 206 → no-store（防不同 Range 错位）
-        ▼
-   流式透传 body → 浏览器（不整片读进内存）
+   流式输出 body → 浏览器（不整片读进内存）
 ```
 
-**设计目标**：缓解"大陆 → GitHub/AWS 国际段"的间歇性拥塞。实测瓶颈不在 Netlify 本身（Netlify 侧 20 次测速全成功、100MB 可跑到 10.7MB/s），而在国际回源段，因此用「6s 首跳快速判定 + 25s 重试」扛住秒级抖动，用「完整 200 走 CDN」让第二次观看完全不回源。
+**分块缓存（缓解 206 不能缓存的问题）**：
+- Netlify Cache API 不能缓存 `206`，所以代理把浏览器的任意单段 Range 映射成若干 **9MB 整块**，每块以完整 `200` 存入 Cache API（`ah-video-chunks-v1`），返回给浏览器时再按请求的 `[start,end]` 裁剪首尾。
+- 缓存 key：`https://ah-chunk.local/<tag>/<file>/<idx>?v=<etag>`；元数据 `{total, etag}` 存 `https://ah-meta.local/<tag>/<file>`（6h），块本身 30 天。
+- Cache API 官方限制：每次调用最多 **100 次 lookup / 20 次 put**、单条响应 **≤10MB**（块 9MB 留余量）、**只在同区域共享**、**站点重新部署会清空**。代码里显式计数，超出后自动退回直连回源，不报错。
+- 渐进预热：一次播放最多写入 20 个块（180MB）；再次播放时已缓存的块命中、接着缓存后面 20 块，几轮播放后整集（≤900MB）全部命中。
+
+**直连透传（兜底）**：完整 200（无 Range）→ CDN 缓存 24h；带 Range 的 206 → `no-store`（防不同 Range 错位）；6s 首跳 + 25s 重试。
+
+**设计目标**：缓解"大陆 → GitHub/AWS 国际段"的间歇性拥塞。实测瓶颈不在 Netlify 本身（Netlify 侧 20 次测速全成功、100MB 可跑到 10.7MB/s），而在国际回源段，因此用「6s 首跳快速判定 + 25s 重试」扛住秒级抖动，用「块级 Cache API」让已缓存块不回源。
 
 ### 3.5 定时心跳（GitHub Actions）
 

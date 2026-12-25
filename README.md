@@ -134,7 +134,8 @@ GitHub Releases 直链**没有 CORS 头 + 强制附件下载**，浏览器 `<vid
 
 - `/<tag>/<file>` → `https://github.com/yetanshixin/animation/releases/download/<tag>/<file>`，只允许本仓库
 - 回源 6s 首跳超时，失败后 25s 重试（缓解国际段间歇拥塞）
-- 完整 200 走 CDN 缓存 24h；**带 Range 的 206 一律 no-store**（防不同 Range 错位花屏）
+- **分块缓存**：把 Range 对齐到 9MB 整块，每块以完整 200 存进 Netlify Cache API（`ah-video-chunks-v1`，key 带 ETag 版本），命中块直接走缓存不再回源；每调用上限 100 lookup / 20 put，超出退回直连；同区域共享，重新部署清空
+- 直连兜底：完整 200 走 CDN 缓存 24h；带 Range 的 206 一律 no-store（防不同 Range 错位花屏）；HEAD / 多段 Range 等直接透传
 - `/__ping` 健康检查端点
 
 **定时心跳**：`proxy-candidates/deploy-repo/.github/workflows/netlify-keepwarm.yml`，GitHub Actions 每 30 分钟（`7,37 * * * *`）打一次 `/__ping` + 一次 256KB Range 请求，保持边缘实例与回源出口常热。

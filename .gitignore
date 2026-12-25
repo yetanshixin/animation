@@ -63,3 +63,5 @@ _*.ass
 _*.srt
 _*.mkv
 _*.md
+_proxy_deploy_tmp/
+_*.mjs
