@@ -65,3 +65,7 @@ _*.mkv
 _*.md
 _proxy_deploy_tmp/
 _*.mjs
+
+.netlify/
+_npmcache/
+_npmtmp/
